@@ -1,4 +1,4 @@
-// Run with: tcc -run amapnavi185/tests/json_rx_stream_test.c
+// Run with: tcc -run amapnavi175/tests/json_rx_stream_test.c
 #include "../json_rx_stream.h"
 #include <assert.h>
 #include <stdio.h>

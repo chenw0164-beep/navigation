@@ -1,6 +1,16 @@
-# Navigation 1.85" 固件变更台账
+# Navigation 1.75" 固件变更台账
 
 > 每次改动都必须在这里记一行，避免"修好这里、弄坏那里"。最新在最上面。
+
+## 2026-12-10 — 现行 1.75″ 接收端、鸿蒙 App 与文档 BLE 广播名统一由 `NaviRelay-185` 改为 `NaviRelay-175`（鸿蒙 `1.3.43` + 1.75″ `1.5.19-hud-175`，标签 `milestone-20261210-h1.3.43-fw1.5.19`）
+- **双端 BLE 广播/扫描名统一与注释/文档对齐**：
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：`kDeviceName` 由 `"NaviRelay-185"` 改为 **`"NaviRelay-175"`**，`kFwVersion` 升级至 **`"1.5.19-hud-175"`**；同步清理 [map_data.h](amapnavi175/map_data.h) 与 [json_rx_stream_test.c](amapnavi175/tests/json_rx_stream_test.c) 中的 1.85 残留注释；
+  - [BleClient.ets](harmony/entry/src/main/ets/ble/BleClient.ets) / [Index.ets](harmony/entry/src/main/ets/pages/Index.ets) / [NaviTextRenderer.ets](harmony/entry/src/main/ets/ble/NaviTextRenderer.ets)：`TARGET_NAME` 由 `'NaviRelay-185'` 改为 **`'NaviRelay-175'`**，界面扫描提示更新为 `'搜索 NaviRelay-175 …'`；[app.json5](harmony/AppScope/app.json5) 升级至 **`1.3.43`**（`versionCode: 1000047`）；Android 端 `BleNaviClient.kt` 原即采用 `NaviRelay-` 前缀匹配，天然兼容 `NaviRelay-175`；
+  - [README.md](README.md)、[harmony/README.md](harmony/README.md)、[AGENTS.md](AGENTS.md) 与本台账标题：全部现行 BLE 广播名、连接说明、FAQ 与主目标均统一更新为 **`NaviRelay-175`** / **1.75″**（独立保留的旧版硬件目录 `amapnavi185/` 与历史记录不混改）。
+- **验证与归档**：
+  - [test_harmony_ble_recovery.cjs](tools/test_harmony_ble_recovery.cjs) 与 [test_harmony_stage1_fixes.cjs](tools/test_harmony_stage1_fixes.cjs)：更新扫描固件并新增 `NaviRelay-175` 双端一致性契约测试（拒绝旧名 `NaviRelay-185`、锁定 `BleClient.ets` / `Index.ets` / `amapnavi175.ino`）；`.\BUILD.ps1 -Target HarmonyChecks` 全部 **26 套测试套件 0 失败**；
+  - 鸿蒙端：`.\BUILD.ps1 -Target Harmony` 编译通过（14.87 s），`hap-sign-tool verify-app` 通过，归档至 `release/harmony-1.3.43-20261210/amapnavi-harmony-1.3.43-signed.hap`（`137,434,652 B`，SHA-256 `573e3f511d791d7d3340363ad7926846f347a0eb5701c6950d9aba2e5bf37c9b`）；
+  - 1.75″ 固件：`.\BUILD.ps1 -Target Firmware175` 编译通过（Flash `1,484,931 B` / 47%，RAM `69,896 B` / 21%，`R:` 已解除），`esptool v5.3.1 image-info` Checksum `0x50` 与 Validation hash 均 valid，二进制字符串确认含 `NaviRelay-175` / `1.5.19-hud-175` 且无 `NaviRelay-185`，归档至 `release/fw175-1.5.19-20261210/amapnavi175-1.5.19-hud-175.bin`（`1,485,184 B`，`app0` 范围 `0x010000..0x17A97F`，SHA-256 `13c711eec2fd1e01bee1c7cd95f28ba9c750e16e80e3b43bcc49278d3d4d922a`）。
 
 ## 2026-12-10 — 公开版新增 App 内手动输入高德 API Key + 公开仓库脱敏与纯净 Git 基线（鸿蒙 `1.3.42` + 1.75″ `1.5.18-hud-175`，标签 `milestone-20261210-h1.3.42-fw1.5.18`）
 - **App 内手动配置高德 API Key（开源用户零改代码即可上手）**：

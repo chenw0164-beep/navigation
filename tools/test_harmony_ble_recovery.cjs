@@ -9,14 +9,14 @@ const { stripTypeScriptTypes } = require('node:module');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const service = '0000ffe0-0000-1000-8000-00805f9b34fb';
 const characteristic = '0000ffe1-0000-1000-8000-00805f9b34fb';
-const target = [{ deviceId: 'test-device', deviceName: 'NaviRelay-185' }];
+const target = [{ deviceId: 'test-device', deviceName: 'NaviRelay-175' }];
 const discovery = () => Promise.resolve([{ serviceUuid: service, characteristics: [{ characteristicUuid: characteristic }] }]);
 const pending = () => new Promise(() => {});
 
 function fixture() {
   let now = 10000, nextId = 0, scan;
   const timers = new Map(), clients = [], transitions = [], events = [];
-  const fx = { clients, transitions, events, service: discovery, onWrite: () => Promise.resolve() };
+  const fx = { clients, transitions, events, scanFilters: [], service: discovery, onWrite: () => Promise.resolve() };
   const setTimer = (fn, delay) => {
     timers.set(++nextId, { fn, when: now + delay });
     return nextId;
@@ -26,7 +26,7 @@ function fixture() {
     ScanDuty: { SCAN_MODE_LOW_LATENCY: 0 }, MatchMode: { MATCH_MODE_AGGRESSIVE: 0 },
     on(_key, fn) { scan = fn; },
     off(_key, fn) { if (scan === fn) scan = undefined; },
-    stopBLEScan() {}, startBLEScan() {},
+    stopBLEScan() {}, startBLEScan(filters) { fx.scanFilters.push(filters); },
     createGattClientDevice() {
       const g = {
         callbacks: {}, closes: 0, writes: [], serviceCalls: 0,
@@ -296,4 +296,25 @@ test('production GNSS observations decelerate to zero, expire and recover on an 
       display_columns:['ms','speed_kph','source','connection'],cases},null,2)+'\n');
   }
 });
+
+test('BLE target name is unified to NaviRelay-175 across Harmony BleClient, Index UI, and 1.75 firmware', async () => {
+  const f = fixture();
+  f.client.beginScan();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.scanFilters.at(-1))), [{ name: 'NaviRelay-175' }]);
+  const listener = f.scan();
+  listener([{ deviceId: 'legacy-185', deviceName: 'NaviRelay-185' }]);
+  assert.equal(f.clients.length, 0);
+  listener([{ deviceId: 'dev-175', deviceName: 'NaviRelay-175' }]);
+  assert.equal(f.clients.length, 1);
+
+  const bleSrc = fs.readFileSync(path.join(__dirname, '../harmony/entry/src/main/ets/ble/BleClient.ets'), 'utf8');
+  const indexSrc = fs.readFileSync(path.join(__dirname, '../harmony/entry/src/main/ets/pages/Index.ets'), 'utf8');
+  const fw175Src = fs.readFileSync(path.join(__dirname, '../amapnavi175/amapnavi175.ino'), 'utf8');
+  assert.match(bleSrc, /const TARGET_NAME:\s*string\s*=\s*'NaviRelay-175';/);
+  assert.match(indexSrc, /搜索 NaviRelay-175/);
+  assert.doesNotMatch(indexSrc, /NaviRelay-185/);
+  assert.match(fw175Src, /kDeviceName\s*=\s*"NaviRelay-175";/);
+  assert.doesNotMatch(fw175Src, /NaviRelay-185/);
+});
+
 

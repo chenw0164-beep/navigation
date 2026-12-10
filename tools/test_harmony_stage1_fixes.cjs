@@ -462,7 +462,7 @@ test('BleClient waits for async MTU, prioritizes FFE1 over FFE2, drops busy FFE2
 
   client.beginScan();
   assert.equal(client.isActive(), true);
-  scanCb([{ deviceId: 'dev-1', deviceName: 'NaviRelay-185', rssi: -55 }]);
+  scanCb([{ deviceId: 'dev-1', deviceName: 'NaviRelay-175', rssi: -55 }]);
   const g0 = clients[0];
   g0.callbacks.BLEConnectionStateChange({ state: 2 });
   await step(700);

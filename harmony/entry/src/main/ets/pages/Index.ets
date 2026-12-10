@@ -1902,7 +1902,7 @@ struct Index {
           .onClick(() => this.onEsp32Button())
 
         if (this.scanning) {
-          Text('搜索 NaviRelay-185 …').fontSize(12).fontColor('#FDE68A')
+          Text('搜索 NaviRelay-175 …').fontSize(12).fontColor('#FDE68A')
         } else if (this.connected) {
           Text('已连接').fontSize(12).fontColor('#3DDC84')
         } else if (this.bleActive) {

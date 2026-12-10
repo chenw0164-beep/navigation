@@ -1,7 +1,7 @@
 /**
  * BLE 客户端：扫描 / 连接 / 断线重连 / 节流写
  *
- * 与 ESP32（NaviRelay-185）约定：
+ * 与 ESP32（NaviRelay-175）约定：
  *   服务  0000ffe0-0000-1000-8000-00805f9b34fb
  *   特征  0000ffe1-0000-1000-8000-00805f9b34fb  （JSON 快照，写）
  *
@@ -17,7 +17,7 @@ import { appendCruise, buildCruiseSnapshot, buildSnapshot, CruiseTelemetry, enfo
 const SERVICE_UUID: string = '0000ffe0-0000-1000-8000-00805f9b34fb';
 const CHAR_UUID: string = '0000ffe1-0000-1000-8000-00805f9b34fb';
 const TEXT_CHAR_UUID: string = '0000ffe2-0000-1000-8000-00805f9b34fb';
-const TARGET_NAME: string = 'NaviRelay-185';
+const TARGET_NAME: string = 'NaviRelay-175';
 
 const WRITE_GAP_MS: number = 30;     // 全局写闸门
 const MAX_CHUNK_SIZE: number = 504;

@@ -1,7 +1,7 @@
 /**
  * 中文文字 -> 2-bit 4 级灰度位图渲染与 FFE2 分片编码器。
  *
- * 与 ESP32 1.85" 固件（amapnavi185/navi_bitmap.cpp）逐字节对齐：
+ * 与 ESP32 1.75" 固件（amapnavi175/navi_bitmap.cpp）逐字节对齐：
  *   - 24 字节小端包头：Magic "NB"(0x4E, 0x42), ver=2(2bpp), type=1, areaId, flags,
  *     x, y, w, h, fg, bg, chunkIdx, chunkTotal, payloadLen
  *   - 像素格式：行优先、MSB-first、2 bit/pixel（每字节 4 像素，灰度 0..3）

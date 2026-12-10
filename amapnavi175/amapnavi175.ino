@@ -6,7 +6,7 @@
 //  链路: 手机 App (Navigation 鸿蒙/安卓) 作为 BLE 主机 -> 本机作为 BLE 外设
 //        FFE1: 导航 JSON v2 / 红绿灯领航 / 独立巡航 GPS
 //        FFE2: 中文 2-bit 灰度位图分块
-//  广播名保持 "NaviRelay-185" 以免改手机端即插即用兼容现有鸿蒙 1.3.19 与安卓端
+//  广播名统一为 "NaviRelay-175"，与鸿蒙端(精确过滤 NaviRelay-175)和安卓端(前缀 NaviRelay-)匹配
 // ============================================================================
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -35,9 +35,9 @@
 // ---------------------------------------------------------------------------
 // 常量
 // ---------------------------------------------------------------------------
-// 保持与现行鸿蒙端(精确过滤 NaviRelay-185)与安卓端(前缀 NaviRelay-)完全兼容
-static const char* kDeviceName   = "NaviRelay-185";
-static const char* kFwVersion    = "1.5.18-hud-175";
+// 与鸿蒙端(精确过滤 NaviRelay-175)和安卓端(前缀 NaviRelay-)完全匹配
+static const char* kDeviceName   = "NaviRelay-175";
+static const char* kFwVersion    = "1.5.19-hud-175";
 static const char* kServiceUuid  = "0000ffe0-0000-1000-8000-00805f9b34fb";
 static const char* kJsonUuid     = "0000ffe1-0000-1000-8000-00805f9b34fb";
 static const char* kBinUuid      = "0000ffe2-0000-1000-8000-00805f9b34fb";

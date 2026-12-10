@@ -1,6 +1,6 @@
 # Navigation 鸿蒙原生版（HarmonyOS NEXT）
 
-把手机导航数据通过 BLE 推给 ESP32 1.85" 圆屏。**协议与 Android 版完全一致，ESP32 固件一行都不用改。**
+把手机导航数据通过 BLE 推给 ESP32 1.75" 圆屏（BLE 广播名 `NaviRelay-175`）。**协议与 Android 版完全一致。**
 
 ```
 harmony\
@@ -18,7 +18,7 @@ harmony\
 本机已装 HarmonyOS 命令行工具（`F:\harmony\command-line-tools`，SDK = HarmonyOS 26.0.0 / API 26）：
 
 ```
-cd C:\Users\Administrator\Desktop\Navigation\harmony
+cd harmony
 set DEVECO_SDK_HOME=F:\harmony\command-line-tools\sdk
 F:\harmony\command-line-tools\bin\hvigorw.bat --mode module -p module=entry@default -p product=default assembleHap --no-daemon
 ```
