@@ -13,6 +13,56 @@
 
 ---
 
+## 界面与交互效果预览
+
+> 下方圆屏画面与 3 秒关机动画均直接渲染自仓库内的 1:1 交互式预览页 [`preview/hud-1.5.9-preview/index.html`](preview/hud-1.5.9-preview/index.html) 与 [`preview/hud-1.5.14-pwr-off-3s/index.html`](preview/hud-1.5.14-pwr-off-3s/index.html)（支持点击下方链接在浏览器中直接交互体验，也可克隆后离线双击打开）。
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <a href="https://chenw0164-beep.github.io/navigation/preview/hud-1.5.9-preview/index.html">
+        <img src="docs/images/preview-hud-159-nav-dark.png" width="210" alt="1.75寸圆屏 夜间深色导航页与超速红光提醒" />
+      </a>
+      <br />
+      <b>导航页 · 夜间深色 + 超速红光</b><br />
+      <sub>三色实体红灯 22s + 路况进度弧</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="https://chenw0164-beep.github.io/navigation/preview/hud-1.5.9-preview/index.html">
+        <img src="docs/images/preview-hud-159-nav-light.png" width="210" alt="1.75寸圆屏 日间浅色导航页与绿灯读秒" />
+      </a>
+      <br />
+      <b>导航页 · 日间浅色 + 绿灯读秒</b><br />
+      <sub>466×466 抗锯齿 · 长按切深/浅主题</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="https://chenw0164-beep.github.io/navigation/preview/hud-1.5.14-pwr-off-3s/index.html">
+        <img src="docs/images/preview-hud-1514-cruise.png" width="210" alt="1.75寸圆屏 独立 GPS 巡航页" />
+      </a>
+      <br />
+      <b>独立 GPS 巡航页</b><br />
+      <sub>短按 BOOT 切换 · 放大三色灯箱</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="https://chenw0164-beep.github.io/navigation/preview/hud-1.5.14-pwr-off-3s/index.html">
+        <img src="docs/images/preview-hud-1514-pwr-off-3s.gif" width="210" alt="长按 PWR 键 3 秒亮浓黄绕圈关机动画" />
+      </a>
+      <br />
+      <b>PWR 长按 3 秒关机动画（动图）</b><br />
+      <sub>亮浓黄粗弧绕圈 + 底部红电源标</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <b>在线交互式 Web 预览（点击直接体验）：</b>
+  <a href="https://chenw0164-beep.github.io/navigation/preview/hud-1.5.9-preview/index.html">🚦 导航界面与三色实体红绿灯（hud-1.5.9-preview）</a>
+  &nbsp;|&nbsp;
+  <a href="https://chenw0164-beep.github.io/navigation/preview/hud-1.5.14-pwr-off-3s/index.html">⏻ PWR 长按 3 秒关机进度弧（hud-1.5.14-pwr-off-3s）</a>
+</p>
+
+---
+
 ## 核心特性
 
 ### 1. 手机端（HarmonyOS NEXT `Navigation`）
@@ -164,8 +214,9 @@
   支持的串口诊断指令：`pmu`（查询 AXP2101 寄存器）、`dump`（导出 466×466 RGB565 实时帧缓冲）、`reboot`（软件重启）。
 
 ### 离线 Web 预览
-无需启动服务器，直接用浏览器双击以下 HTML 文件即可离线交互预览：
-- 1.75″ 3 秒长按关机弧与 HUD 预览：`preview/hud-1.5.14-pwr-off-3s/index.html`
+无需启动服务器，直接用浏览器双击以下 HTML 文件即可离线交互预览（也可通过上方 GitHub Pages 链接直接在线体验）：
+- 1.75″ 导航界面、横向三色实体红绿灯与日夜/超速预览：`preview/hud-1.5.9-preview/index.html`（[在线预览](https://chenw0164-beep.github.io/navigation/preview/hud-1.5.9-preview/index.html)）
+- 1.75″ 3 秒长按关机弧与巡航/导航 HUD 预览：`preview/hud-1.5.14-pwr-off-3s/index.html`（[在线预览](https://chenw0164-beep.github.io/navigation/preview/hud-1.5.14-pwr-off-3s/index.html)）
 - 导航/巡航/路线红绿灯联动预览：`preview/hud-1.5.13-harmony-1.3.37/index.html`
 - App 3D 图标方案预览：`preview/navigation-app-icons-20261209/index.html`
 
