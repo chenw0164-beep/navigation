@@ -1,6 +1,38 @@
-# 红绿灯领航 LocalBridge-v3 候选构建
+# 红绿灯领航 LocalBridge-v8.0 桥接层说明
 
-## 2026-11-30 后台运行设置增强（v3，未部署）
+> **合规提示**：本目录仅包含个人非商业 DIY 研究与学习用途的桥接辅助类源码（`src/com/navhud/trafficpilot/`）、离线构建脚本与主机回归测试，**不包含、不分发任何第三方闭源 APK**。使用者须在遵守对应软件服务条款与法律法规的前提下，自行提供合法获取的本地基线包并承担全部风险；桥接层不修改厂商账号登录、鉴权校验或云端数据逻辑。
+
+## 现行架构（`LocalBridge-v8.0`，适配鸿蒙 `Navigation` + Android 端）
+
+在既有签名权限广播通道（Android 同机直连）与前台服务保活观测的基础上，现行 `v8.0` 重点补齐了面向 **HarmonyOS NEXT + 卓易通** 的**双向共享文件桥接**与**路线级红绿灯预判注入**：
+
+1. **双文件通信（本机公共目录 `Download/Navigation/`）**：
+   - **`Navigation-traffic.json`（桥接端 → 鸿蒙 `Navigation`，`shared_v = 2`）**：由 `SharedFilePayload` 按严格数值白名单编码（上限 `3400 B`，不含账号/原始文本），输出当前主路口 + 最多 3 个后续路口（`nxt[0..2]`）的 GCJ-02 e7 坐标、`dist_m`、`in_angle`、`light_type`、`user_pref`、`spd_limit_kph`、最多 4 方向相位（`dir`/`cur`/`next`/`cur_end_ms`/`next_end_ms`）以及路线注入状态回执 `route_sync`（`rev`/`pts`/`ok`）；通过 `SharedFileLease` 严格保留原 `source_last_req_ms` 与新鲜度租约，不伪造时钟；
+   - **`Navigation-route.json`（鸿蒙 `Navigation` → 桥接端，`route_v = 1`）**：由鸿蒙端 `TrafficPilotRouteSync` 在路线规划/偏航重算时写入抽稀后的 GCJ-02 e7 路线（`≤ 60 KB` / `≤ 600` 点，带单调 `rev` 与 `active` 标志）；`SharedFileExport` 在独立 IO 线程读取并用 `RouteSyncPayload` 校验（`2..2000` 点、2 小时防陈旧阈值），交由 `LocalBridge` 在桥接线程调用原 SDK `LightHandler.nativeSetRoute(points, coordType)`，使红绿灯领航自动跟随高德当前路线预判前方及转弯后路口。
+2. **用户交互入口与非侵入式体验优化**：
+   - 在原「播报设置」页顶部注入 `BridgeSettingsEntry`（按钮 **`鸿蒙本机桥接 / 后台设置`**）打开 `BackgroundSettingsActivity`，提供 **`写入卓易通下载目录`**（Android 10+ 经 `PilotDownload` 走 `MediaStore.Downloads` 一键创建并发布两个共享文件）、手动选择共享文件/路线文件、停止输出及后台权限/电池豁免状态核查；
+   - 保留原厂高分竖屏密度与主界面底部布局适配，并屏蔽后台锁屏亮屏/20s 定位恢复时误拉起前台弹窗（保持原 SDK 与 GPS 恢复逻辑完整存活）。
+3. **严格最小变更校验（`tools/build_bridge.py`）**：
+   - 新增辅助类统一位于独立 `classes2.dex`（`com.navhud.trafficpilot.*`，禁止 compile-only stub 泄漏）；
+   - `AndroidManifest.xml` 与 `classes.dex` 严格受白名单约束，全部原 native 库、资源与 assets 逐一 SHA-256 校验未变，并执行独立 `apksigner verify` 与 `zipalign -c` 校验。
+
+### 主机回归测试与离线构建命令
+
+```powershell
+# 在 traffic-pilot-bridge/ 目录运行（无需手机与原包）
+python tests/run_host_tests.py
+python tests/run_background_tests.py
+python tests/run_loopback_tests.py
+
+# 使用自己合法获取的本地原版基线 APK 离线构建（输出到 dist/ 与 build-report-*.json）
+python tools/build_bridge.py --base "<你的本地原版APK路径>"
+```
+
+完整鸿蒙端绑定步骤与架构图见仓库根目录 [README.md](../README.md#红绿灯领航与-app-桥接详细说明localbridge-v80)。
+
+---
+
+## 历史 v3 说明（2026-11-30 保留记录）
 
 - 原厂 `KeepAliveService` 已有 location 前台服务、通知 ID `1001` / channel `keep_alive_channel`，以及在服务创建时持有、销毁时释放的 `PARTIAL_WAKE_LOCK`。v3 复用这条通知与这把 CPU 锁，没有新建第二个服务、通知或唤醒锁，也不保持屏幕亮起。
 - 原清单已经声明 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`、`WAKE_LOCK`、精确/后台定位权限。v3 核对并保留，不重复声明或通过 shell 静默授权。

@@ -77,7 +77,7 @@
   - 持续向高德导航引擎注入系统原生 GNSS（WGS-84 原始定位与航向），解决红灯停车或弱信号下引擎位置卡住的问题；
   - 低速拥堵偏航 6 秒快速触发，支持「原位重算 → 滞后起点自动升级硬重算」两段恢复；
   - 硬重算静默切换，**不会误播“开始导航，全程…”**，仅单次播报“已为您重新规划路线”后自动恢复正常转向语音。
-- **路线级红绿灯预判联动**：通过共享文件（`Navigation-light.json` / `Navigation-route.json`）与红绿灯领航桥接联动，按当前高德导航规划路线和转向精准匹配前方路口灯色与倒计时（支持无倒计时支路纯灯色显示）。
+- **路线级红绿灯预判联动**：通过本机共享文件（`Download/Navigation/Navigation-traffic.json` 与 `Navigation-route.json`）与红绿灯领航桥接（`LocalBridge v8.0`）双向联动，按当前高德导航规划路线和转向精准匹配前方路口灯色与倒计时（支持无倒计时支路纯灯色显示）。
 
 ### 2. 1.75″ 圆屏接收端（`amapnavi175`）
 - **466×466 原生物理分辨率抗锯齿渲染**（Waveshare ESP32-S3-Touch-AMOLED-1.75，CO5300 QSPI + PSRAM 双缓冲）：
@@ -151,9 +151,91 @@
 4. **开启导航**：在手机端搜索目的地 → 选择 **摩托车 / 驾车** 与路线方案 → 点击开始导航，接收端自动进入全功能导航 HUD；到达目的地后自动切至到达页并随后回到待机页。
 5. **开启独立巡航**：无需输入目的地，点击手机端「高德巡航」并短按接收端 `BOOT` 键，即可实时查看 GPS 车速、路段限速与前方红绿灯。
 6. **绑定红绿灯领航（可选，推荐一次绑定）**：
-   - 手机同时运行桥接版「红绿灯领航」；
-   - 进入 `Navigation` 的 **红绿灯** 页面，按界面提示选择并绑定公共下载目录下的 `Navigation-light.json`（灯态数据）与 **`Navigation-route.json`**（导航路线同步文件）；
-   - 绑定 `Navigation-route.json` 后，红绿灯领航会自动跟随高德当前规划路线与转向精准预判目标路口，无需再手动设置。
+   - 在鸿蒙手机的卓易通环境中运行自建桥接版「红绿灯领航」，进入 **播报设置 → `鸿蒙本机桥接 / 后台设置`**，点击 **`写入卓易通下载目录`**，自动在 `Download/Navigation/` 下生成 `Navigation-traffic.json` 与 `Navigation-route.json`；
+   - 进入鸿蒙 `Navigation` 的 **红绿灯** 页面，依次绑定 **`Navigation-traffic.json`**（灯态回传）与 **`Navigation-route.json`**（高德路线同步）；一次持久化授权后，重启自动恢复，无需重复选择；
+   - 完整原理解析、双文件协议、后台保活与开发者自建说明详见下方 [红绿灯领航与 App 桥接详细说明](#红绿灯领航与-app-桥接详细说明localbridge-v80)。
+
+---
+
+## 红绿灯领航与 App 桥接详细说明（`LocalBridge v8.0`）
+
+> [!IMPORTANT]
+> **合规与分发边界**：本仓库**不托管、不分发**任何第三方闭源 APK 或专有资源，仅开源本地桥接辅助源码（`traffic-pilot-bridge/src/com/navhud/trafficpilot/`）、构建脚本与主机回归测试。使用者须在遵守「红绿灯领航」使用条款与当地法律法规的前提下，自行使用合法获取的本地原包进行个人非商业 DIY 编译与测试；桥接层**不修改厂商鉴权/登录、不转发账号或令牌、不绕过付费或授权校验**。
+
+### 1. 为什么需要桥接与双文件双向架构
+
+在 **HarmonyOS NEXT** 手机上，原生鸿蒙应用 `Navigation` 与运行在卓易通（Android 容器）中的「红绿灯领航」分属隔离环境，无法直接通过 Android 广播互通。为此，`traffic-pilot-bridge`（`LocalBridge v8.0`）采用 **用户主动授权的公共下载目录双向共享文件** 方案，同时保留 Android 同机运行时的签名保护定向广播通道：
+
+```mermaid
+flowchart LR
+  subgraph Container["卓易通 / Android 环境（桥接版红绿灯领航）"]
+    SDK["原厂灯态 SDK<br/>(LightHandler)"]
+    LB["LocalBridge v8.0<br/>(独立线程每秒读取 + 注入路线)"]
+    SFE["SharedFileExport<br/>(单 IO 线程非阻塞读写)"]
+    SDK <--> LB <--> SFE
+  end
+
+  subgraph Shared["本机公共目录 Download/Navigation/"]
+    F1["Navigation-traffic.json<br/>shared_v=2 · 灯态/多路口/限速/回执"]
+    F2["Navigation-route.json<br/>route_v=1 · 高德导航抽稀路线"]
+  end
+
+  subgraph Harmony["HarmonyOS NEXT 原生（Navigation）"]
+    SF["TrafficPilotSharedFile<br/>(450ms 轮询 + 拓扑匹配)"]
+    RS["TrafficPilotRouteSync<br/>(规划/偏航重算自动写入)"]
+    REL["SdkRelay + BleClient"]
+    SF --> REL
+    REL --> RS
+  end
+
+  HUD["1.75″ ESP32-S3 圆屏<br/>(NaviRelay-175 · FFE1/FFE2)"]
+
+  SFE -- "写入 (≤3.4 KB 数值白名单)" --> F1 -- "持久读权限" --> SF
+  RS -- "持久读写权限 (≤60 KB)" --> F2 -- "读取并调用 nativeSetRoute" --> SFE
+  REL -- "BLE 导航+红绿灯帧" --> HUD
+```
+
+| 共享文件（位于 `Download/Navigation/`） | 方向与协议版本 | 写入内容与安全限制 | 核心作用 |
+|---|---|---|---|
+| **`Navigation-traffic.json`** | 桥接端 → `Navigation`<br/>`shared_v = 2` | 严格数值白名单（上限 `3400 B`）：当前路口 + 最多 3 个后续路口（`nxt[0..2]`）的 GCJ-02 e7 坐标、`dist_m`、`in_angle`、`light_type`、`user_pref`、`spd_limit_kph`、最多 4 方向相位（`dir`/`cur`/`next`/`cur_end_ms`/`next_end_ms`）及路线注入回执 `route_sync`（`rev`/`pts`/`ok`）；**绝不含账号、设备标识或原始文本** | 鸿蒙端以 `450 ms` 周期轮询（含 `60 ms` 撕裂读重试、8 次瞬态 IO 容错、锁屏 `nudge()` 唤醒），结合当前导航路线精准匹配目标路口红绿灯（含无倒计时支路纯灯色显示） |
+| **`Navigation-route.json`** | `Navigation` → 桥接端<br/>`route_v = 1` | 高德导航规划路线 GCJ-02 e7 坐标对（上限 `60 KB` / `600` 点：前 `8 km` 每 `8 m` 密集保留，远端每 `80 m` 抽稀）、跨会话单调递增 `rev` 与 `active` 标志；导航结束或偏航清空时立即写入 `active: 0` | 桥接端读取并通过 `RouteSyncPayload` 严格校验（`2..2000` 点、2 小时防陈旧保护）后调用原 SDK `nativeSetRoute`，使红绿灯领航自动沿高德路线提前预判转弯后与连续路口红绿灯 |
+
+> **Android 手机端（可选同机广播通道）**：若在纯 Android 手机上运行 `app/` 版 `Navigation`，桥接端同时发送定向广播（Action `com.example.myapplication.action.TRAFFIC_PILOT_DATA`，目标包名 `com.example.myapplication`，受签名权限 `com.example.myapplication.permission.TRAFFIC_PILOT_BRIDGE` 保护），需确保两端使用同一签名密钥（默认共用本机 debug keystore）。
+
+### 2. 鸿蒙手机（HarmonyOS NEXT + 卓易通）详细配置步骤
+
+1. **在桥接版「红绿灯领航」内开启共享文件输出**：
+   - 在卓易通中安装并打开自建的桥接版「红绿灯领航」，按原厂流程正常登录并授予**精确/始终定位**与**后台运行**权限；
+   - 进入「红绿灯领航」的 **播报设置** 页面，点击顶部新增按钮 **`鸿蒙本机桥接 / 后台设置`**（也可从常驻前台通知栏点击快捷入口打开）；
+   - 点击 **`写入卓易通下载目录`**（推荐，Android 10+ 通过 `MediaStore.Downloads` 自动在 `Download/Navigation/` 下创建 `Navigation-traffic.json` 与 `Navigation-route.json`；如设备需要也可改用 `选择共享文件并开始` / `选择高德路线同步文件` 手动创建/指定）；
+   - 观察下方状态栏，确认出现 **`共享文件已写入：Download/Navigation/Navigation-traffic.json`** 与 **`路线同步文件：Download/Navigation/Navigation-route.json`** 即表示桥接端已就绪。
+2. **在鸿蒙 `Navigation` 中完成一次性持久化绑定**：
+   - 打开鸿蒙原生 `Navigation` → 切到底部 **红绿灯** 页面；
+   - 点击 **`选择共享灯态文件`** → 在系统文件选择器中进入 `Download/Navigation/`，选择 **`Navigation-traffic.json`**（App 通过 `fileShare.persistPermission` 保存持久读授权）；
+   - 点击 **`选择路线同步文件 (Navigation-route.json)`** → 同样在 `Download/Navigation/` 中选择 **`Navigation-route.json`**（保存持久读写授权）；
+   - 两个文件只需绑定一次，后续重启 App 或息屏重连会自动重新激活授权，无需每次手动重选。
+3. **验证双向联动生效**：
+   - 在 `Navigation` 中发起一次高德导航（或模拟/实路导航），切回「红绿灯领航」的桥接设置页可看到路线状态更新为 **`已注入路线 N 点 (rev X)`**；
+   - 行驶中如发生偏航重算，`Navigation` 会自动递增 `rev` 写入新路线，红绿灯领航随新路线切换预判路口，1.75″ 圆屏同步更新红绿灯色、方向箭与读秒。
+4. **后台保活与常见异常处理**：
+   - **双端均需关闭省电限制**：在系统设置中将鸿蒙 `Navigation` 与卓易通（及其中运行的桥接版「红绿灯领航」）均设为**允许后台运行 / 允许自启动与关联启动**；
+   - **出现「红绿灯领航已停止写入，请切换唤醒红绿灯领航」提示**：表明连续 `10 s` 未收到新写入（常见于系统挂起卓易通后台），切回「红绿灯领航」前台停留 1–2 秒唤醒定位与 SDK 即可自动续传，无需重新绑定文件；
+   - **重装或清除数据后文件无法读取**：因为系统重建了文件 URI，只需在 `Navigation` **红绿灯** 页点击 **`更换灯态文件`** / **`更换路线同步文件`** 重新勾选一次即可。
+
+### 3. 开发者自建桥接与主机回归测试（`traffic-pilot-bridge/`）
+
+- **依赖工具**：JDK 17、Android SDK（含 `platforms/android-35/android.jar` 与 `build-tools/36.1.0`）、`apktool`、本机 `~/.android/debug.keystore`，以及你合法获取并核对过 SHA-256 的本地原版 APK（构建脚本按校验和严格锁定对应基线，且仅修改允许列表内的最小类与新增 `classes2.dex`，所有原 native 库、资源与 assets 逐一校验字节未变）。
+- **常用命令（在 `traffic-pilot-bridge/` 目录执行）**：
+  ```powershell
+  # 1. 运行全部主机逻辑、后台生命周期与环回回归测试（无需手机与原包）
+  python tests/run_host_tests.py
+  python tests/run_background_tests.py
+  python tests/run_loopback_tests.py
+
+  # 2. 使用本地合法原包构建桥接 APK（产物输出到 traffic-pilot-bridge/dist/ 并附带构建校验报告）
+  python tools/build_bridge.py --base "<你的本地原版APK路径>"
+  ```
+- **已知限制**：重签会改变原 APK 签名证书（原厂 SDK 若强校验签名可能拒绝授权，本工具**不做任何鉴权绕过**）；跨签名版本不可直接覆盖安装；桥接线程依赖原进程与原 SDK 存活，具体红绿灯覆盖率与云端读秒精度仍由原服务决定。更多实现细节见 [traffic-pilot-bridge/README.md](traffic-pilot-bridge/README.md)。
 
 ---
 
@@ -230,7 +312,7 @@
 1. **手机搜不到 `NaviRelay-175`？**
    接收端在已被某台手机连接时会停止 BLE 广播；请先断开其他设备或重启接收端再扫描。
 2. **导航时小路不显示红绿灯或直行/转弯方向与导航不一致？**
-   请检查手机端 **红绿灯** 页是否已绑定 `Navigation-route.json`；若支路路口高德云端未下发相位（`curState=0`），则无法显示读秒属云端数据范围限制。
+   请按上方 [红绿灯领航与 App 桥接详细说明](#红绿灯领航与-app-桥接详细说明localbridge-v80) 检查 `Navigation-traffic.json` 与 `Navigation-route.json` 是否均已绑定；若支路路口高德云端未下发相位（`curState=0`），则无法显示读秒属云端数据范围限制。
 3. **锁屏骑行一段时间后导航停止更新？**
    请确认系统已允许 `Navigation` 后台运行且位置权限开启，避免省电策略强杀后台进程。
 4. **编译 ESP32 固件报错找不到路径？**
