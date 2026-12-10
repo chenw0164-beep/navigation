@@ -1,0 +1,80 @@
+Navigation — Non-Commercial Educational & Personal DIY License
+非商业交流学习与个人 DIY 许可协议
+
+Copyright (c) 2026 chenw0164-beep
+
+================================================================================
+中文声明（简体中文）
+================================================================================
+
+1. 许可范围（仅限交流学习与个人非商业 DIY）
+   本项目（包括本仓库中的自研源码、固件、脚本、文档及界面设计资源）仅授权用于
+   技术交流、学习研究与个人非商业 DIY 开发使用。在遵守本协议全部条款的前提下，
+   您可以出于上述非商业目的查看、克隆、编译、修改和在个人设备上运行本项目。
+
+2. 严格禁止商业用途
+   未经著作权人书面明确许可，严禁将本项目（包含但不限于源代码、编译生成的安装包/
+   固件、预刷写固件的硬件成品、衍生修改版本或配套文档）用于任何形式的商业用途，
+   包括但不限于：
+   - 商业销售、硬件捆绑销售或未经许可的转售；
+   - 收费分发、收费代刷机、付费订阅或商业化集成服务；
+   - 任何以直接或间接营利为目的的商业推广或产品化行为。
+
+3. 署名与同协议分享
+   如您基于本项目进行非商业性质的学习分享或二次开发，须保留本版权声明及原始仓库
+   出处，并继续以同等非商业限制发布衍生内容，不得移除或篡改免责与合规声明。
+
+4. 第三方服务、SDK 与软件条款合规
+   - 本项目不包含任何个人 API Key 或第三方闭源软件安装包；
+   - 使用高德开放平台（AMap）SDK 与 API Key 时，必须由使用者自行申请并严格遵守
+     高德开放平台服务协议、配额限制、版权及隐私政策；
+   - 涉及「红绿灯领航」或任何其他第三方应用/服务的联调与使用时，必须严格遵守对应
+     权利人的使用条款、知识产权规定及相关法律法规；
+   - 本项目与高德地图、华为 HarmonyOS、微雪（Waveshare）、「红绿灯领航」等任何
+     第三方品牌无官方合作、授权或背书关系，文中提及的商标与产品名称均归各自权利人
+     所有，仅用于硬件及接口兼容性说明。
+
+5. 行车安全与无担保免责声明（AS-IS）
+   - 本项目属于个人 DIY 实验性辅助显示工程，并非车规级或安全认证导航仪表；
+   - 驾驶或骑行过程中请始终以实际交通信号灯、道路标志标线、交警指挥及法律法规为准，
+     切勿在行驶中操作手机、输入 Key 或长时间低头查看副屏；
+   - 本项目按“现状（AS IS）”提供，不附带任何明示或暗示的担保（包括但不限于适销性、
+     特定用途适用性及不侵权担保）。在适用法律允许的最大范围内，作者及贡献者不对因
+     使用、修改、刷写或无法使用本项目而引起的任何直接或间接损失（包括交通事故、违章
+     罚款、设备变砖、硬件损坏或数据丢失）承担任何责任。
+
+6. 侵权通知与移除
+   本项目遵守 GitHub 服务条款（Terms of Service）及社区准则。如任何权利人认为本仓库
+   包含侵犯合法权益的内容，请通过 GitHub Issue 联系仓库维护者，经核实后将第一时间处理
+   或移除相关内容。
+
+================================================================================
+English Summary
+================================================================================
+
+Permission is granted strictly for educational exchange, technical study, and
+personal non-commercial DIY use only.
+
+1. Commercial Use Prohibited:
+   No commercial sale, paid redistribution, commercial hardware bundling/resale,
+   paid flashing service, or revenue-generating use of this project or any
+   derivative work is permitted without prior written consent from the author.
+
+2. Third-Party Terms & Trademarks:
+   Users must independently obtain and comply with all terms of service,
+   licensing, and policies of third-party SDKs, APIs, and applications
+   (including AMap Open Platform / API Keys, Traffic Light Pilot / 红绿灯领航,
+   HarmonyOS, and Waveshare hardware). No third-party proprietary binaries or
+   personal API keys are distributed in this repository. All third-party names
+   and trademarks belong to their respective owners and are cited solely for
+   compatibility reference.
+
+3. Driving Safety & No Warranty ("AS IS"):
+   This project is an experimental personal DIY auxiliary display and is NOT an
+   automotive-grade or safety-certified instrument. Always obey real-world
+   traffic signals, road signs, and traffic laws.
+
+   THE SOFTWARE AND HARDWARE DOCUMENTATION ARE PROVIDED "AS IS", WITHOUT
+   WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE AUTHOR OR
+   CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES, TRAFFIC INCIDENTS, HARDWARE
+   DAMAGE, OR OTHER LIABILITY ARISING FROM THE USE OF THIS PROJECT.
