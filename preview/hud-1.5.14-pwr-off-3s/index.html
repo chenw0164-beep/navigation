@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Navigation 1.75″ PWR 3 秒关机预览（底部红电源标 + 15~20px 对称留白深黄粗弧）</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23080d14' stroke='%23ffa000' stroke-width='5'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #070e18;
+      --panel: #101c2d;
+      --panel2: #0b1422;
+      --border: #223855;
+      --text: #eef4fc;
+      --muted: #93a9c4;
+      --accent: #4da3ff;
+      --green: #45df8a;
+      --amber: #ffa000;
+      --red: #ff334b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 0%, #17273f 0%, var(--bg) 56%);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    main {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 16px 18px 36px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      color: #ffb833;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    h1 { margin: 4px 0 6px; font-size: 21px; line-height: 1.25; }
+    .subtitle { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid #2e4b70; background: #13253e; color: #a9d0ff;
+    }
+    .pill.amber { border-color: #9e6508; background: #382306; color: #ffc65c; }
+    .pill.red { border-color: #8c2335; background: #381018; color: #ff8e9b; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 416px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.35);
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 15.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .tag {
+      font-size: 11px; padding: 3px 9px; border-radius: 999px; font-weight: 700;
+      background: #1d3048; color: #a9c4e2; white-space: nowrap;
+    }
+    .tag.amber { background: #422905; color: #ffc65c; border: 1px solid #a86b08; }
+    .tag.ok { background: #123c2b; color: #6df2b2; border: 1px solid #247855; }
+    .tag.off { background: #262c38; color: #9db0c6; border: 1px solid #3c485c; }
+
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 14px 14px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #0e1a2c 0%, #09111d 100%);
+      border: 1px solid #1f3654;
+    }
+
+    .device-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-right: 22px;
+    }
+    .bezel {
+      position: relative;
+      width: 404px;
+      max-width: calc(100vw - 88px);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      padding: 13px;
+      background: radial-gradient(circle at 30% 24%, #2d3748 0%, #111620 55%, #06090f 100%);
+      box-shadow: 0 18px 42px rgba(0,0,0,.68), inset 0 1px 2px rgba(255,255,255,.18), inset 0 -3px 10px rgba(0,0,0,.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bezel canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+      background: #000000;
+    }
+
+    .side-pwr-btn {
+      position: absolute;
+      right: 4px;
+      top: 29%;
+      width: 24px;
+      height: 66px;
+      border: 1px solid #6c7f99;
+      border-left: none;
+      border-radius: 0 10px 10px 0;
+      background: linear-gradient(180deg, #4b5c74 0%, #2a3648 50%, #1c2533 100%);
+      color: #ffb833;
+      font-size: 10px; font-weight: 800; writing-mode: vertical-rl; letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 4px 4px 12px rgba(0,0,0,.55), inset 0 1px 1px rgba(255,255,255,.25);
+      transition: transform .08s ease, background .12s ease, box-shadow .12s ease;
+      display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    .side-pwr-btn:hover { border-color: #ffa000; }
+    .side-pwr-btn.pressed {
+      transform: translateX(-5px);
+      background: linear-gradient(180deg, #ffa000 0%, #c86e00 100%);
+      color: #080d14; border-color: #ffd77a;
+      box-shadow: 0 0 16px rgba(255,160,0,.7);
+    }
+    .side-boot-btn {
+      position: absolute;
+      right: 6px;
+      bottom: 27%;
+      width: 20px; height: 46px;
+      border: 1px solid #44566e; border-left: none; border-radius: 0 8px 8px 0;
+      background: linear-gradient(180deg, #324054 0%, #1c2534 100%);
+      color: #8ea5c2; font-size: 9px; font-weight: 700; writing-mode: vertical-rl;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+
+    .action-bar {
+      width: 100%; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+    }
+    button.hold-main {
+      flex: 1 1 240px;
+      border: 1.5px solid #d68500;
+      background: linear-gradient(180deg, #4f2f05 0%, #2f1b03 100%);
+      color: #ffd47a;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font: inherit; font-size: 14.5px; font-weight: 800;
+      cursor: pointer; transition: .12s ease;
+      box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    }
+    button.hold-main:hover { border-color: #ffa000; }
+    button.hold-main.pressed {
+      background: linear-gradient(180deg, #ffa000 0%, #d47400 100%);
+      color: #080d14; border-color: #ffe399; transform: scale(.985);
+      box-shadow: 0 0 22px rgba(255,160,0,.6);
+    }
+    button.hold-main.power-on {
+      border-color: #36b978; background: linear-gradient(180deg, #134a31 0%, #0d3221 100%); color: #7bf5b8;
+    }
+    button.demo-btn {
+      flex: 0 1 auto; border: 1px solid #2f5584; background: #142a47; color: #cfe6ff;
+      border-radius: 14px; padding: 12px 15px; font: inherit; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: .12s ease;
+    }
+    button.demo-btn:hover { background: #1c3a62; border-color: #63b0ff; }
+
+    .metrics {
+      width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    @media (max-width: 640px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .metric {
+      background: rgba(16,29,48,.86); border: 1px solid #1e334f; border-radius: 11px;
+      padding: 8px 10px; text-align: center;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 13.5px; font-weight: 800; font-family: Consolas, monospace; margin-top: 3px; }
+
+    .gallery {
+      margin-top: 14px;
+      background: var(--panel2);
+      border: 1px solid #1d314b;
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .gallery-head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 10px; font-size: 13px; font-weight: 700;
+    }
+    .color-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px;
+    }
+    @media (max-width: 820px) { .color-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .color-card {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 9px 6px; border-radius: 12px; background: #0d1828; border: 1.5px solid #1c314d;
+      cursor: pointer; transition: .14s ease;
+    }
+    .color-card:hover { background: #14243b; border-color: #6ea8e6; }
+    .color-card.active {
+      background: #172336; border-color: #ffa000;
+      box-shadow: 0 0 0 1px rgba(255,160,0,.5);
+    }
+    .color-card canvas { width: 100%; max-width: 124px; aspect-ratio: 1 / 1; border-radius: 50%; display: block; }
+    .swatch-row { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+    .swatch-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); flex-shrink: 0; }
+    .color-card .hex { font-size: 10.5px; color: #9ab3cf; font-family: Consolas, monospace; text-align: center; }
+    .color-card .desc { font-size: 10.5px; color: #c7d9ee; text-align: center; line-height: 1.3; }
+
+    .strip-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    }
+    @media (max-width: 720px) { .strip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .strip-item {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 9px 6px; border-radius: 12px; background: #0d1828; border: 1px solid #1c314d;
+      cursor: pointer; transition: .14s ease;
+    }
+    .strip-item:hover { border-color: #ffa000; background: #162336; }
+    .strip-item.active { border-color: #ffa000; box-shadow: 0 0 0 1px rgba(255,160,0,.45); }
+    .strip-item canvas { width: 100%; max-width: 124px; aspect-ratio: 1 / 1; border-radius: 50%; display: block; }
+    .strip-item .lbl { font-size: 11.5px; font-weight: 700; text-align: center; }
+    .strip-item .sub { font-size: 10.5px; color: var(--muted); font-family: Consolas, monospace; text-align: center; }
+
+    .ctrl-group {
+      padding: 11px 12px; border-radius: 12px; background: var(--panel2);
+      border: 1px solid #1d314b; margin-bottom: 10px;
+    }
+    .ctrl-group:last-child { margin-bottom: 0; }
+    .ctrl-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; font-weight: 700; color: #cfe1f7; margin-bottom: 8px;
+    }
+    .ctrl-label span.val { color: #ffb833; font-family: Consolas, monospace; font-weight: 700; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    button.seg {
+      flex: 1 1 auto; border: 1px solid #2a4263; background: #15253c; color: #d6e4f5;
+      border-radius: 9px; padding: 6px 8px; font: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: .14s ease;
+    }
+    button.seg:hover { background: #1d3352; }
+    button.seg.active {
+      background: #1f5aa8; border-color: #63b0ff; color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(99,176,255,.35);
+    }
+    .color-pill-list { display: flex; flex-direction: column; gap: 6px; }
+    button.cpill {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border: 1px solid #263d5c; background: #122136; color: #e2eefb;
+      border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: .12s ease;
+    }
+    button.cpill:hover { background: #192d49; }
+    button.cpill.active {
+      border-color: #ffa000; background: #261c0c; box-shadow: 0 0 0 1px rgba(255,160,0,.45);
+    }
+    button.cpill .left { display: flex; align-items: center; gap: 8px; }
+    button.cpill .sw { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); }
+    button.cpill .code { font-family: Consolas, monospace; font-size: 11px; color: #9db7d4; }
+    input[type="range"] { width: 100%; accent-color: #ffa000; cursor: pointer; }
+    .spec-note {
+      font-size: 11.5px; color: #b5cbe4; line-height: 1.55;
+      background: rgba(18, 46, 36, 0.52); border: 1px solid #24684c; border-radius: 10px; padding: 9px 10px;
+    }
+    code {
+      background: #162942; color: #8fd0ff; padding: 1px 5px; border-radius: 4px; font-size: 11.5px;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="header">
+    <div>
+      <div class="eyebrow">Navigation · 1.75″ 466×466 AMOLED HUD · PWR 3 秒关机最终视觉定版预览</div>
+      <h1>底部正中红色电源标（无外细红圈）+ 左右留白 15~20px 深黄粗弧满圈关机</h1>
+      <p class="subtitle">
+        红色电源图标（<code>⏻</code>，无外细红圈）精准嵌入底部 6 点钟弧线缺口，完全不遮挡中间导航/车速；加粗深黄进度弧从图标左侧 <strong>17 px</strong>（可调 15~20 px）顺时针起笔，满圈停在图标右侧 <strong>17 px</strong> 瞬间断电关机。
+      </p>
+    </div>
+    <div class="pill-row">
+      <span class="pill red">底部正中纯红电源标 ⏻（零遮挡）</span>
+      <span class="pill amber">起止左右对称留白 15~20px</span>
+      <span class="pill amber">5 种加深黄 + 粗细实时选型</span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card">
+      <h2>
+        <span>实时交互 1.75″ 实机仿真（按住右侧 <code>PWR</code> 键 / 下方按钮 / <code>空格键</code>）</span>
+        <span class="tag amber" id="powerBadge">当前：A. 深琥珀金 #FFA000 · 16px · 留白 17px</span>
+      </h2>
+
+      <div class="stage">
+        <div class="device-wrap">
+          <div class="bezel">
+            <canvas id="hudMain" width="466" height="466"></canvas>
+          </div>
+          <button class="side-pwr-btn" id="sidePwrBtn" title="按住 3 秒关机 / 关机后按开机">PWR</button>
+          <button class="side-boot-btn" id="sideBootBtn" title="短按切换导航/巡航页">BOOT</button>
+        </div>
+
+        <div class="action-bar">
+          <button class="hold-main" id="holdMainBtn">按住 PWR 键 3 秒关机（或按住空格键）</button>
+          <button class="demo-btn" id="btnAutoDemo">自动演示完整 3 秒关机</button>
+          <button class="demo-btn" id="btnCancelDemo">演示中途松手取消</button>
+        </div>
+
+        <div class="metrics">
+          <div class="metric"><div class="k">已按住时长</div><div class="v" id="mHeld" style="color:#ffa000;">3.00 s</div></div>
+          <div class="metric"><div class="k">进度 / 弧度</div><div class="v" id="mAngle" style="color:#ffa000;">100% (338°)</div></div>
+          <div class="metric"><div class="k">左右离标实距</div><div class="v" id="mGap" style="color:#6ef0b0;">17 px / 17 px</div></div>
+          <div class="metric"><div class="k">当前配色 / 线宽</div><div class="v" id="mColor">A · 16px</div></div>
+        </div>
+      </div>
+
+      <div class="gallery">
+        <div class="gallery-head">
+          <span>5 种加深黄色满圈对称效果并排对比（点击任意圆盘切换至上方大图）</span>
+          <span class="tag amber" id="gallerySub">底部正中纯红电源标 + 左右 17px 留白 + 16px 粗弧</span>
+        </div>
+        <div class="color-grid" id="colorGrid"></div>
+      </div>
+
+      <div class="gallery">
+        <div class="gallery-head">
+          <span>完整 3 秒关机 4 阶段定格（点击任意圆盘定格查看）</span>
+          <span class="tag">0.95s 起笔 → 2.00s 过顶 → 3.00s 满圈关机 → 3.35s 断电</span>
+        </div>
+        <div class="strip-grid" id="stripGrid"></div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <h2><span>视觉选型参数台</span><span class="tag amber">确认即刷 1.5.14</span></h2>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>1. 选择加深黄色（5 档）</span>
+          <span class="val" id="selectedColorName">A. 深琥珀金</span>
+        </div>
+        <div class="color-pill-list" id="colorPillList"></div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>2. 圆弧粗细（466×466 物理像素）</span>
+          <span class="val" id="widthVal">16 px（推荐）</span>
+        </div>
+        <div class="btn-row" id="widthBtns">
+          <button class="seg" data-w="14">14 px</button>
+          <button class="seg active" data-w="16">16 px (推荐)</button>
+          <button class="seg" data-w="18">18 px (超粗)</button>
+          <button class="seg" data-w="20">20 px (极粗)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>3. 弧端离底部红电源标间距（物理像素）</span>
+          <span class="val" id="gapVal">17 px</span>
+        </div>
+        <div class="btn-row" id="gapBtns">
+          <button class="seg" data-g="15">15 px</button>
+          <button class="seg active" data-g="17">17 px (推荐)</button>
+          <button class="seg" data-g="20">20 px</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>4. 底层页面与主题</span>
+          <span class="val" id="pageModeVal">导航页 · 夜间</span>
+        </div>
+        <div class="btn-row" style="margin-bottom:6px;" id="pageBtns">
+          <button class="seg active" data-page="nav">导航页</button>
+          <button class="seg" data-page="cruise">巡航页</button>
+          <button class="seg" data-page="standby">待机页</button>
+        </div>
+        <div class="btn-row" id="themeBtns">
+          <button class="seg active" data-theme="dark">夜间深色</button>
+          <button class="seg" data-theme="light">日间浅色</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>5. 手动拖动进度条细看（0.00s → 3.40s）</span>
+          <span class="val" id="scrubVal">2.98 s (满圈)</span>
+        </div>
+        <input type="range" id="scrubRange" min="0" max="3400" step="20" value="2980">
+      </div>
+
+      <div class="spec-note">
+        <strong>实机 466×466 精确坐标核对（零重叠）：</strong><br>
+        • 导航车速 <code>48 km/h</code> 底部在 <code>y = 420</code>，放大后的底部红电源标（<code>⏻</code> 外径 <code>35px</code>、线宽 <code>4.8px</code>，无外细红圈）置于 <code>(233, 445)</code>，上端 <code>y = 426</code> 与车速保持清晰净空；<br>
+        • 粗黄弧起笔于电源标左侧精确 <strong>15~20 px</strong>，顺时针绕整圈停在右侧精确 <strong>15~20 px</strong> 瞬间断电关机。
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+(() => {
+  const PANEL_W = 466, PANEL_H = 466, PANEL_CX = 233, PANEL_CY = 233;
+  const SCALE = 233 / 180;
+  const ui = (v) => v * SCALE;
+
+  const ARC_START_MS = 250;
+  const POWEROFF_MS  = 3000;
+  const SPLASH_MS    = 350;
+
+  // Bottom-center red power icon geometry (466x466 physical coords, enlarged for high visibility)
+  const PWR_ICON_R = 15;          // ring radius (outer diameter ~35px including 4.8px stroke)
+  const PWR_ICON_STROKE = 4.8;
+  const PWR_ICON_HALF_W = PWR_ICON_R + PWR_ICON_STROKE / 2; // 17.4 px
+
+  const YELLOWS = [
+    { id: 'A', name: 'A. 深琥珀金', hex: '#FFA000', rgb565: '0xFD00', tip: '#FFE082', glow: 'rgba(255,160,0,0.72)', desc: '浓金不发白 · 日夜通吃' },
+    { id: 'B', name: 'B. 亮浓黄(定版)', hex: '#FFC400', rgb565: '0xFE20', tip: '#FFF0A0', glow: 'rgba(255,196,0,0.78)', desc: '浓黄再提亮 · 1.5.14 实机色' },
+    { id: 'C', name: 'C. 炽烈橙黄', hex: '#FF8800', rgb565: '0xFC40', tip: '#FFD180', glow: 'rgba(255,136,0,0.72)', desc: '暖橙深黄 · 与红电源强呼应' },
+    { id: 'D', name: 'D. 古铜深金', hex: '#E08200', rgb565: '0xDC00', tip: '#FFC966', glow: 'rgba(224,130,0,0.68)', desc: '沉稳暗金 · 夜间完全不刺眼' },
+    { id: 'E', name: 'E. 烈焰金橙', hex: '#FF6A00', rgb565: '0xFB40', tip: '#FFBC80', glow: 'rgba(255,106,0,0.75)', desc: '深橙红金 · 最强警示力度' }
+  ];
+
+  const PAL = {
+    dark: {
+      bg: '#04070c', line: '#1d2e40', text: '#f3f7fb', muted: '#8ca0b4',
+      amber: '#ffc857', green: '#4be086', red: '#ff5566', track: '#1e334d',
+      t1: '#2edb7a', t2: '#ffb82e', t3: '#ff3b4e'
+    },
+    light: {
+      bg: '#fafbfd', line: '#c6d2df', text: '#101824', muted: '#556678',
+      amber: '#c07600', green: '#0e7a3c', red: '#c62836', track: '#c6d2df',
+      t1: '#0e8a44', t2: '#d97706', t3: '#dc2626'
+    }
+  };
+
+  const state = {
+    colorId: 'B',
+    arcWidth: 16,
+    gapPx: 17,
+    page: 'nav',
+    dark: true,
+    poweredOn: true,
+    holding: false,
+    pressAt: 0,
+    heldMs: 2980,   // Open directly showing symmetric full-loop gap on both sides of the bottom red power icon!
+    mode: 'scrub',
+    splashStart: 0,
+    autoStart: 0,
+    bootHolding: false,
+    bootHoldStart: 0
+  };
+
+  function getYellow(id = state.colorId) {
+    return YELLOWS.find(y => y.id === id) || YELLOWS[0];
+  }
+
+  function arcMetrics(widthPx, gapPx) {
+    const arcR = 233 - Math.ceil(widthPx / 2) - 4; // 221px for 16px width
+    // Chord distance from 6 o'clock center to arc cap center so clear edge-to-edge gap equals gapPx
+    const halfSpanPx = PWR_ICON_HALF_W + gapPx + widthPx / 2;
+    const halfGapRad = Math.asin(Math.min(0.65, halfSpanPx / arcR));
+    const startRad = Math.PI / 2 + halfGapRad;                // Left of bottom red power icon
+    const fullSweepRad = Math.PI * 2 - 2 * halfGapRad;        // Ends symmetrically right of bottom red power icon
+    const iconCy = Math.min(PANEL_CY + arcR - 9, 445);        // 445 (cleanly below 48 km/h & inside 466 rim)
+    return { arcR, halfGapRad, startRad, fullSweepRad, iconCy };
+  }
+
+  function drawActionIcon(ctx, act, x, y, sz, color) {
+    ctx.save();
+    ctx.translate(ui(x), ui(y));
+    const k = ui(sz) / 64;
+    ctx.scale(k, k);
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 9;
+    if (act === 2) {
+      ctx.beginPath(); ctx.moveTo(42, 56); ctx.lineTo(42, 36);
+      ctx.arc(28, 36, 14, 0, -Math.PI / 2, true); ctx.lineTo(18, 22); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, 22); ctx.lineTo(22, 9); ctx.lineTo(22, 35); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.moveTo(32, 56); ctx.lineTo(32, 22); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(32, 5); ctx.lineTo(19, 25); ctx.lineTo(45, 25); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStyleATrafficLight(ctx, centerX, centerY, isCruise, pal) {
+    const housingW = isCruise ? 152 : 116;
+    const housingH = isCruise ? 56 : 44;
+    const lampR = isCruise ? 18.0 : 13.5;
+    const lampStep = isCruise ? 45 : 34;
+    const arrowSz = isCruise ? 30 : 26;
+    const arrowGap = 7, secGap = isCruise ? 12 : 10, secW = isCruise ? 70 : 68;
+    const totalW = arrowSz + arrowGap + housingW + secGap + secW;
+    const startX = centerX - totalW / 2;
+    const boxX = startX + arrowSz + arrowGap;
+    const boxY = centerY - housingH / 2;
+
+    drawActionIcon(ctx, 9, startX, centerY - arrowSz / 2, arrowSz, pal.green);
+
+    const bx = ui(boxX), by = ui(boxY), bw = ui(housingW), bh = ui(housingH), br = ui(housingH / 2);
+    ctx.save();
+    const g = ctx.createLinearGradient(bx, by, bx, by + bh);
+    g.addColorStop(0, '#2a3545'); g.addColorStop(0.2, '#18202c'); g.addColorStop(1, '#090d14');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, br); ctx.fill();
+    ctx.strokeStyle = 'rgba(165,194,228,0.40)'; ctx.lineWidth = ui(1.5);
+    ctx.beginPath(); ctx.roundRect(bx + ui(0.75), by + ui(0.75), bw - ui(1.5), bh - ui(1.5), br - ui(0.75)); ctx.stroke();
+
+    const cx = boxX + housingW / 2;
+    const specs = [
+      { cx: cx - lampStep, lit: false, offCore: '#48161e', offMid: '#2a0c11', offEdge: '#150608' },
+      { cx: cx,            lit: false, offCore: '#4a3813', offMid: '#2b2009', offEdge: '#140f04' },
+      { cx: cx + lampStep, lit: true,  hi: '#c8ffe0', core: '#38e882', mid: '#12a854', edge: '#075c2c', glow: 'rgba(56,232,130,0.62)' }
+    ];
+    for (const lp of specs) {
+      const lx = ui(lp.cx), ly = ui(centerY), lr = ui(lampR);
+      ctx.fillStyle = '#070a10'; ctx.beginPath(); ctx.arc(lx, ly, lr + ui(2.2), 0, Math.PI * 2); ctx.fill();
+      if (lp.lit) {
+        const halo = ctx.createRadialGradient(lx, ly, lr * 0.5, lx, ly, lr * 1.48);
+        halo.addColorStop(0, lp.glow); halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(lx, ly, lr * 1.48, 0, Math.PI * 2); ctx.fill();
+        const lg = ctx.createRadialGradient(lx - lr * 0.22, ly - lr * 0.26, lr * 0.08, lx, ly, lr);
+        lg.addColorStop(0, lp.hi); lg.addColorStop(0.32, lp.core); lg.addColorStop(0.8, lp.mid); lg.addColorStop(1, lp.edge);
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const og = ctx.createRadialGradient(lx - lr * 0.2, ly - lr * 0.22, lr * 0.08, lx, ly, lr);
+        og.addColorStop(0, lp.offCore); og.addColorStop(0.62, lp.offMid); og.addColorStop(1, lp.offEdge);
+        ctx.fillStyle = og; ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    const numCx = boxX + housingW + secGap + secW / 2;
+    ctx.fillStyle = pal.green;
+    ctx.font = `800 ${Math.round(ui(56))}px "Microsoft YaHei", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('18', ui(numCx), ui(centerY + 2));
+    ctx.restore();
+  }
+
+  function drawSpeedPlate(ctx, cx, cy, rLogical, limitVal, pal) {
+    const px = ui(cx), py = ui(cy), r = ui(rLogical);
+    ctx.save();
+    ctx.fillStyle = pal.red; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, py, r - ui(3.5), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.font = `800 ${Math.round(ui(32))}px "Microsoft YaHei", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(limitVal), px, py + 1);
+    ctx.restore();
+  }
+
+  function drawBasePage(ctx, page, dark) {
+    const pal = dark ? PAL.dark : PAL.light;
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, PANEL_W, PANEL_H);
+
+    if (page === 'nav') {
+      const kStart = -135 * Math.PI / 180, kEnd = -45 * Math.PI / 180, kR = 221.35;
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineWidth = 7.8; ctx.strokeStyle = pal.track;
+      ctx.beginPath(); ctx.arc(PANEL_CX, PANEL_CY, kR, kStart, kEnd); ctx.stroke();
+      const curRad = kStart + 0.42 * (kEnd - kStart);
+      ctx.strokeStyle = pal.t1; ctx.beginPath(); ctx.arc(PANEL_CX, PANEL_CY, kR, curRad, kEnd); ctx.stroke();
+      const hx = PANEL_CX + Math.cos(curRad) * kR, hy = PANEL_CY + Math.sin(curRad) * kR;
+      ctx.fillStyle = pal.t1; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = pal.text; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(ui(20))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('环莞快速路', ui(180), ui(36));
+      drawActionIcon(ctx, 2, 142, 62, 76, pal.amber);
+
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left';
+      ctx.font = `600 ${Math.round(ui(15))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('剩余3.8公里', ui(18), ui(156));
+      ctx.fillText('预计12:04', ui(18), ui(180));
+
+      ctx.font = `800 ${Math.round(ui(54))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wNum = ctx.measureText('260').width;
+      ctx.font = `700 ${Math.round(ui(22))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wUnit = ctx.measureText('米').width;
+      const sx = PANEL_CX - (wNum + ui(8) + wUnit) / 2;
+      ctx.fillStyle = pal.amber; ctx.font = `800 ${Math.round(ui(54))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('260', sx, ui(146));
+      ctx.fillStyle = pal.muted; ctx.font = `700 ${Math.round(ui(22))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('米', sx + wNum + ui(8), ui(176));
+
+      drawSpeedPlate(ctx, 302, 180, 30, 60, pal);
+
+      ctx.fillStyle = pal.text; ctx.textAlign = 'center';
+      ctx.font = `700 ${Math.round(ui(22))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('松山湖大道', ui(180), ui(204));
+
+      drawStyleATrafficLight(ctx, 180, 255, false, pal);
+
+      const spdStr = '48';
+      ctx.font = `800 ${Math.round(ui(40))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wS = ctx.measureText(spdStr).width;
+      ctx.font = `600 ${Math.round(ui(15))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wK = ctx.measureText('km/h').width;
+      const vx = PANEL_CX - (wS + ui(6) + wK) / 2;
+      ctx.textAlign = 'left'; ctx.fillStyle = pal.text;
+      ctx.font = `800 ${Math.round(ui(40))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText(spdStr, vx, ui(288));
+      ctx.fillStyle = pal.muted; ctx.font = `600 ${Math.round(ui(15))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('km/h', vx + wS + ui(6), ui(312));
+    } else if (page === 'cruise') {
+      ctx.fillStyle = pal.text; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(ui(30))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('11:52', ui(180), ui(32));
+      ctx.fillStyle = pal.muted; ctx.font = `600 ${Math.round(ui(18))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('GPS', ui(150), ui(77));
+      ctx.fillStyle = pal.text; ctx.font = `800 ${Math.round(ui(56))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('52', ui(150), ui(104));
+      ctx.fillStyle = pal.muted; ctx.font = `600 ${Math.round(ui(16))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('km/h', ui(150), ui(168));
+      drawSpeedPlate(ctx, 282, 139, 29, 60, pal);
+      ctx.strokeStyle = pal.line; ctx.lineWidth = ui(1.5);
+      ctx.beginPath(); ctx.moveTo(ui(52), ui(205)); ctx.lineTo(ui(308), ui(205)); ctx.stroke();
+      drawStyleATrafficLight(ctx, 180, 250, true, pal);
+      ctx.fillStyle = pal.green; ctx.textAlign = 'center';
+      ctx.font = `700 ${Math.round(ui(18))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('已连接', ui(180), ui(298));
+    } else {
+      ctx.fillStyle = pal.text; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.font = `800 ${Math.round(ui(56))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('11:52', ui(180), ui(124));
+      ctx.fillStyle = pal.green;
+      ctx.font = `700 ${Math.round(ui(22))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('已连接 · 等待导航', ui(180), ui(212));
+    }
+  }
+
+  // Bottom-center pure RED Power Icon (⏻) — NO outer thin red ring!
+  function drawBottomRedPowerIcon(ctx, iconCy) {
+    ctx.save();
+    const cx = PANEL_CX;
+    const cy = iconCy;
+    const r = PWR_ICON_R;
+
+    // Soft subtle red glow behind glyph only (no thin red border ring)
+    const glow = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.65);
+    glow.addColorStop(0, 'rgba(255, 42, 64, 0.32)');
+    glow.addColorStop(1, 'rgba(255, 42, 64, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.65, 0, Math.PI * 2); ctx.fill();
+
+    // Bold clean red open circle + vertical top stem
+    ctx.strokeStyle = '#ff2a40';
+    ctx.lineWidth = PWR_ICON_STROKE;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, (-52 * Math.PI) / 180, (232 * Math.PI) / 180, false);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r - 4.0);
+    ctx.lineTo(cx, cy - 1.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Bold deepened yellow arc starting gapPx left of the bottom red power icon and sweeping clockwise
+  // to end symmetrically gapPx right of the bottom red power icon!
+  function drawNotchedBottomYellowArc(ctx, progress01, yellow, widthPx, gapPx) {
+    if (progress01 <= 0) return;
+    const p = Math.min(1, Math.max(0, progress01));
+    const m = arcMetrics(widthPx, gapPx);
+    const endRad = m.startRad + p * m.fullSweepRad;
+
+    ctx.save();
+    // Subtle dark backing under arc for contrast on light/dark themes
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = widthPx + 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(PANEL_CX, PANEL_CY, m.arcR, m.startRad, endRad, false);
+    ctx.stroke();
+
+    // Bold deepened yellow arc
+    ctx.shadowColor = yellow.glow;
+    ctx.shadowBlur = 11;
+    ctx.strokeStyle = yellow.hex;
+    ctx.lineWidth = widthPx;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(PANEL_CX, PANEL_CY, m.arcR, m.startRad, endRad, false);
+    ctx.stroke();
+
+    if (p < 0.999) {
+      const tx = PANEL_CX + Math.cos(endRad) * m.arcR;
+      const ty = PANEL_CY + Math.sin(endRad) * m.arcR;
+      ctx.shadowBlur = 13;
+      ctx.fillStyle = yellow.tip;
+      ctx.beginPath(); ctx.arc(tx, ty, widthPx * 0.36, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return m;
+  }
+
+  function drawPoweredOffScreen(ctx) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, PANEL_W, PANEL_H);
+    const g = ctx.createRadialGradient(145, 125, 10, 233, 233, 240);
+    g.addColorStop(0, 'rgba(255,255,255,0.035)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, PANEL_W, PANEL_H);
+  }
+
+  function heldToProgress(heldMs) {
+    if (heldMs < ARC_START_MS) return 0;
+    return Math.min(1, Math.max(0, (heldMs - ARC_START_MS) / (POWEROFF_MS - ARC_START_MS)));
+  }
+
+  function renderFrameAt(ctx, heldMs, opts = {}) {
+    const page = opts.page ?? state.page;
+    const dark = opts.dark ?? state.dark;
+    const yellow = opts.yellow ?? getYellow();
+    const widthPx = opts.arcWidth ?? state.arcWidth;
+    const gapPx = opts.gapPx ?? state.gapPx;
+    const m = arcMetrics(widthPx, gapPx);
+
+    if (heldMs >= POWEROFF_MS + SPLASH_MS) {
+      drawPoweredOffScreen(ctx);
+      return { p: 1, sweepDeg: (m.fullSweepRad * 180) / Math.PI, phase: 'off' };
+    }
+    if (heldMs >= POWEROFF_MS) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, PANEL_W, PANEL_H);
+      drawNotchedBottomYellowArc(ctx, 1, yellow, widthPx, gapPx);
+      drawBottomRedPowerIcon(ctx, m.iconCy);
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = yellow.hex;
+      ctx.font = `800 ${Math.round(ui(32))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('关机中', PANEL_CX, PANEL_CY - 8);
+      ctx.restore();
+      return { p: 1, sweepDeg: (m.fullSweepRad * 180) / Math.PI, phase: 'splash' };
+    }
+
+    drawBasePage(ctx, page, dark);
+    const p = heldToProgress(heldMs);
+    if (p > 0) {
+      drawNotchedBottomYellowArc(ctx, p, yellow, widthPx, gapPx);
+      drawBottomRedPowerIcon(ctx, m.iconCy);
+    }
+    return {
+      p,
+      sweepDeg: (p * m.fullSweepRad * 180) / Math.PI,
+      phase: heldMs >= ARC_START_MS ? 'arc' : (heldMs > 0 ? 'debounce' : 'idle')
+    };
+  }
+
+  function buildColorGalleryAndPills() {
+    const grid = document.getElementById('colorGrid');
+    const pills = document.getElementById('colorPillList');
+    grid.innerHTML = '';
+    pills.innerHTML = '';
+
+    document.getElementById('gallerySub').textContent =
+      `底部正中纯红电源标 + 左右 ${state.gapPx}px 留白 + ${state.arcWidth}px 粗弧满圈对比`;
+
+    for (const y of YELLOWS) {
+      const card = document.createElement('div');
+      card.className = 'color-card' + (y.id === state.colorId ? ' active' : '');
+      const cv = document.createElement('canvas');
+      cv.width = PANEL_W; cv.height = PANEL_H;
+      renderFrameAt(cv.getContext('2d'), 2980, { yellow: y });
+      const row = document.createElement('div'); row.className = 'swatch-row';
+      row.innerHTML = `<span class="swatch-dot" style="background:${y.hex};"></span><span>${y.name}</span>`;
+      const hex = document.createElement('div'); hex.className = 'hex';
+      hex.textContent = `${y.hex} · ${y.rgb565}`;
+      const desc = document.createElement('div'); desc.className = 'desc';
+      desc.textContent = y.desc;
+      card.appendChild(cv); card.appendChild(row); card.appendChild(hex); card.appendChild(desc);
+      card.onclick = () => selectColor(y.id);
+      grid.appendChild(card);
+
+      const p = document.createElement('button');
+      p.className = 'cpill' + (y.id === state.colorId ? ' active' : '');
+      p.innerHTML = `<span class="left"><span class="sw" style="background:${y.hex};"></span><span>${y.name}</span></span><span class="code">${y.hex} (${y.rgb565})</span>`;
+      p.onclick = () => selectColor(y.id);
+      pills.appendChild(p);
+    }
+  }
+
+  function buildKeyframes() {
+    const grid = document.getElementById('stripGrid');
+    grid.innerHTML = '';
+    const snaps = [
+      { ms: 950,  title: '0.95s 起笔爬升', sub: `左留 ${state.gapPx}px 顺时针起笔` },
+      { ms: 2000, title: '2.00s 过顶到右', sub: 'AXP2101 长按硬件确认' },
+      { ms: 2980, title: '3.00s 满圈留白', sub: `左右对称离标 ${state.gapPx}px` },
+      { ms: 3020, title: '满圈「关机中」', sub: '350ms 后 REG 0x10 断电' }
+    ];
+    for (const s of snaps) {
+      const item = document.createElement('div');
+      item.className = 'strip-item' + (Math.abs(state.heldMs - s.ms) < 40 && state.mode === 'scrub' ? ' active' : '');
+      const cv = document.createElement('canvas');
+      cv.width = PANEL_W; cv.height = PANEL_H;
+      renderFrameAt(cv.getContext('2d'), s.ms);
+      const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = s.title;
+      const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = s.sub;
+      item.appendChild(cv); item.appendChild(lbl); item.appendChild(sub);
+      item.onclick = () => {
+        state.mode = 'scrub';
+        state.holding = false;
+        state.heldMs = s.ms;
+        state.poweredOn = s.ms < POWEROFF_MS + SPLASH_MS;
+        document.getElementById('scrubRange').value = s.ms;
+        buildKeyframes();
+      };
+      grid.appendChild(item);
+    }
+  }
+
+  function selectColor(id) {
+    state.colorId = id;
+    if (state.mode === 'idle' || state.mode === 'off') {
+      state.mode = 'scrub';
+      state.heldMs = 2980;
+      state.poweredOn = true;
+      document.getElementById('scrubRange').value = 2980;
+    }
+    syncUi();
+  }
+
+  function syncUi() {
+    const y = getYellow();
+    document.getElementById('selectedColorName').textContent = y.name;
+    document.getElementById('widthVal').textContent = `${state.arcWidth} px${state.arcWidth === 16 ? '（推荐）' : ''}`;
+    document.getElementById('gapVal').textContent = `${state.gapPx} px`;
+    const pName = ({ nav: '导航页', cruise: '巡航页', standby: '待机页' })[state.page];
+    document.getElementById('pageModeVal').textContent = `${pName} · ${state.dark ? '夜间' : '日间'}`;
+    document.querySelectorAll('#widthBtns .seg').forEach(b => b.classList.toggle('active', Number(b.dataset.w) === state.arcWidth));
+    document.querySelectorAll('#gapBtns .seg').forEach(b => b.classList.toggle('active', Number(b.dataset.g) === state.gapPx));
+    document.querySelectorAll('#pageBtns .seg').forEach(b => b.classList.toggle('active', b.dataset.page === state.page));
+    document.querySelectorAll('#themeBtns .seg').forEach(b => b.classList.toggle('active', (b.dataset.theme === 'dark') === state.dark));
+    buildColorGalleryAndPills();
+    buildKeyframes();
+  }
+
+  const mainCtx = document.getElementById('hudMain').getContext('2d');
+  const sidePwrBtn = document.getElementById('sidePwrBtn');
+  const holdMainBtn = document.getElementById('holdMainBtn');
+
+  function setPressedVisual(on) {
+    sidePwrBtn.classList.toggle('pressed', on);
+    holdMainBtn.classList.toggle('pressed', on);
+  }
+
+  function startHold() {
+    if (state.mode === 'off') {
+      state.bootHolding = true; state.bootHoldStart = performance.now(); setPressedVisual(true); return;
+    }
+    if (state.mode === 'shutting_down') return;
+    state.mode = 'holding'; state.holding = true; state.poweredOn = true;
+    state.pressAt = performance.now(); state.heldMs = 0; setPressedVisual(true);
+  }
+
+  function releaseHold() {
+    setPressedVisual(false);
+    if (state.bootHolding) {
+      state.bootHolding = false; state.poweredOn = true; state.mode = 'idle'; state.heldMs = 0; return;
+    }
+    if (!state.holding) return;
+    state.holding = false;
+    if (state.mode === 'holding') { state.mode = 'idle'; state.heldMs = 0; }
+  }
+
+  function bindHoldEvents(el) {
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); startHold(); });
+    el.addEventListener('pointerup', (e) => { e.preventDefault(); releaseHold(); });
+    el.addEventListener('pointercancel', releaseHold);
+  }
+  bindHoldEvents(sidePwrBtn);
+  bindHoldEvents(holdMainBtn);
+
+  document.getElementById('sideBootBtn').addEventListener('click', () => {
+    if (!state.poweredOn) return;
+    state.page = state.page === 'nav' ? 'cruise' : 'nav';
+    syncUi();
+  });
+
+  window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); startHold(); } });
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); releaseHold(); } });
+
+  document.getElementById('btnAutoDemo').addEventListener('click', () => {
+    state.poweredOn = true; state.holding = false; state.mode = 'auto_demo';
+    state.autoStart = performance.now(); state.heldMs = 0; setPressedVisual(true);
+  });
+  document.getElementById('btnCancelDemo').addEventListener('click', () => {
+    state.poweredOn = true; state.holding = false; state.mode = 'cancel_demo';
+    state.autoStart = performance.now(); state.heldMs = 0; setPressedVisual(true);
+  });
+  document.getElementById('scrubRange').addEventListener('input', (e) => {
+    setPressedVisual(false); state.holding = false; state.mode = 'scrub';
+    state.heldMs = Number(e.target.value); state.poweredOn = state.heldMs < POWEROFF_MS + SPLASH_MS;
+    buildKeyframes();
+  });
+
+  document.getElementById('widthBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button.seg'); if (!b) return;
+    state.arcWidth = Number(b.dataset.w); syncUi();
+  });
+  document.getElementById('gapBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button.seg'); if (!b) return;
+    state.gapPx = Number(b.dataset.g); syncUi();
+  });
+  document.getElementById('pageBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button.seg'); if (!b) return;
+    state.page = b.dataset.page; syncUi();
+  });
+  document.getElementById('themeBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button.seg'); if (!b) return;
+    state.dark = b.dataset.theme === 'dark'; syncUi();
+  });
+
+  function tick(now) {
+    if (state.bootHolding && (now - state.bootHoldStart) >= 500) {
+      state.bootHolding = false; setPressedVisual(false);
+      state.poweredOn = true; state.mode = 'idle'; state.heldMs = 0;
+    } else if (state.mode === 'holding') {
+      state.heldMs = now - state.pressAt;
+      if (state.heldMs >= POWEROFF_MS) {
+        state.mode = 'shutting_down'; state.splashStart = now; state.heldMs = POWEROFF_MS;
+      }
+    } else if (state.mode === 'shutting_down') {
+      const el = now - state.splashStart;
+      state.heldMs = POWEROFF_MS + el;
+      if (el >= SPLASH_MS) {
+        state.mode = 'off'; state.poweredOn = false; state.holding = false;
+        setPressedVisual(false); state.heldMs = POWEROFF_MS + SPLASH_MS;
+      }
+    } else if (state.mode === 'auto_demo') {
+      const el = now - state.autoStart;
+      state.heldMs = el;
+      if (el >= POWEROFF_MS) setPressedVisual(false);
+      if (el >= POWEROFF_MS + SPLASH_MS) {
+        state.mode = 'off'; state.poweredOn = false; state.heldMs = POWEROFF_MS + SPLASH_MS;
+      }
+    } else if (state.mode === 'cancel_demo') {
+      const el = now - state.autoStart;
+      if (el < 1650) state.heldMs = el;
+      else { setPressedVisual(false); state.mode = 'idle'; state.heldMs = 0; }
+    }
+
+    const res = renderFrameAt(mainCtx, state.heldMs);
+    const y = getYellow();
+    const secStr = (Math.min(3400, state.heldMs) / 1000).toFixed(2);
+    const pct = Math.round(res.p * 100);
+    document.getElementById('mHeld').textContent = `${secStr} s`;
+    document.getElementById('mHeld').style.color = y.hex;
+    document.getElementById('mAngle').textContent = `${pct}% (${Math.round(res.sweepDeg)}°)`;
+    document.getElementById('mAngle').style.color = y.hex;
+    document.getElementById('mGap').textContent = `${state.gapPx} px / ${state.gapPx} px`;
+    document.getElementById('mColor').textContent = `${y.id} · ${state.arcWidth}px`;
+    document.getElementById('mColor').style.color = y.hex;
+    document.getElementById('scrubVal').textContent = `${secStr} s (${pct}%)`;
+    if (state.mode !== 'scrub') document.getElementById('scrubRange').value = Math.min(3400, Math.round(state.heldMs));
+
+    const badge = document.getElementById('powerBadge');
+    if (res.phase === 'off') {
+      badge.textContent = '已彻底断电 · 按 PWR 键重新开机'; badge.className = 'tag off';
+      holdMainBtn.textContent = '已断电关机 — 点击/按住 PWR 重新开机';
+      holdMainBtn.classList.add('power-on');
+    } else if (res.phase === 'splash') {
+      badge.textContent = `满圈关机中 · ${y.name} ${state.arcWidth}px · 留白 ${state.gapPx}px`; badge.className = 'tag amber';
+      holdMainBtn.textContent = '满 3.00s 关机中...';
+      holdMainBtn.classList.remove('power-on');
+    } else {
+      badge.textContent = `当前：${y.name} ${y.hex} · ${state.arcWidth}px · 留白 ${state.gapPx}px`;
+      badge.className = 'tag amber';
+      holdMainBtn.textContent = res.phase === 'arc' && state.holding
+        ? `正在画弧 ${secStr}s / 3.00s（松手取消）`
+        : '按住 PWR 键 3 秒关机（或按住空格键）';
+      holdMainBtn.classList.remove('power-on');
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  syncUi();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

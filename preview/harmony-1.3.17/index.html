@@ -1,0 +1,2387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Navigation HarmonyOS 1.3.17 · 巡航并入导航与高德巡航数据演示</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b1424' stroke='%234da3ff' stroke-width='3'/%3E%3Cpath d='M16 7 L23 23 L16 19 L9 23 Z' fill='%23ffbe3b'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0b1320;
+      --card: #121f33;
+      --card2: #0e1929;
+      --border: #263c59;
+      --text: #eef4fc;
+      --muted: #9eb3cb;
+      --accent: #4da3ff;
+      --green: #45df8a;
+      --amber: #ffbe3b;
+      --red: #ff6473;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 18% 0%, #152843 0%, var(--bg) 58%);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    }
+    main { max-width: 1220px; margin: 0 auto; padding: 22px 18px 40px; }
+    .eyebrow { font-size: 12px; letter-spacing: 2px; color: #86b8ef; font-weight: 600; }
+    h1 { font-size: 25px; margin: 7px 0 8px; }
+    .subtitle { margin: 0 0 14px; font-size: 14px; color: var(--muted); line-height: 1.7; }
+    .verify-banner {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      border: 1px solid #2b634b;
+      background: linear-gradient(135deg, #102a23, #122336);
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+    .verify-banner b { color: var(--green); }
+    .mono { font-family: Consolas, "Courier New", monospace; word-break: break-all; }
+    .notice {
+      padding: 10px 14px;
+      border: 1px solid #6b5431;
+      border-radius: 12px;
+      background: #272017;
+      color: #e6cd99;
+      font-size: 12.5px;
+      line-height: 1.65;
+      margin-bottom: 18px;
+    }
+    .stage {
+      display: grid;
+      grid-template-columns: 404px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .card {
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 18px;
+      padding: 16px;
+    }
+    h2 {
+      font-size: 16.5px;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #1d3554;
+      color: #9ecbff;
+      border: 1px solid #355a88;
+      font-weight: 600;
+    }
+    .badge.ok { background: #143629; color: #67ebb0; border-color: #297354; }
+    .badge.amber { background: #3b2c12; color: #ffd67a; border-color: #7d5b1f; }
+    .badge.warn { background: #3b2226; color: #ff8f9b; border-color: #7c3540; }
+
+    /* Phone Simulator */
+    .phone-frame {
+      width: 372px;
+      max-width: 100%;
+      margin: 0 auto;
+      border-radius: 30px;
+      padding: 10px;
+      background: linear-gradient(155deg, #2b3c53, #121c2a);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, .55), inset 0 0 0 1.5px #445c7d;
+    }
+    .phone-screen {
+      width: 100%;
+      height: 678px;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #0b1220;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border: 1px solid #243750;
+    }
+    .phone-statusbar {
+      height: 28px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #d7e5f7;
+      background: rgba(11, 18, 32, .92);
+      z-index: 5;
+      flex-shrink: 0;
+    }
+    .phone-body {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    .nav-panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #mapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #mapCanvas:active { cursor: grabbing; }
+    .dest-bar-wrap {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 4;
+      background: #102139;
+      border: 1px solid #2b4568;
+      border-radius: 13px;
+      box-shadow: 0 8px 20px rgba(0,0,0,.35);
+    }
+    .dest-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px 6px 11px;
+    }
+    .dest-bar .icon { color: #9cbfff; font-size: 15px; }
+    .dest-input {
+      flex: 1;
+      background: transparent;
+      border: 0;
+      color: #f1f5f9;
+      font: inherit;
+      font-size: 13.5px;
+      outline: none;
+      min-width: 0;
+    }
+    .dest-input::placeholder { color: #9eb3cc; }
+    .dest-mini-btn {
+      border: 0;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      background: #274060;
+      color: #e2ecf8;
+      cursor: pointer;
+    }
+    .dest-dropdown {
+      padding: 0 8px 8px;
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      border-top: 1px solid #203754;
+    }
+    .dest-dropdown.open { display: flex; }
+    .dest-item {
+      text-align: left;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 9px;
+      background: #1b304b;
+      color: #f1f5f9;
+      cursor: pointer;
+      font: inherit;
+    }
+    .dest-item:hover { background: #244064; }
+    .dest-item small { display: block; color: #a9bed8; font-size: 11px; margin-top: 2px; }
+    .map-overlay-btns {
+      position: absolute;
+      top: 56px;
+      right: 10px;
+      z-index: 3;
+      display: flex;
+      gap: 6px;
+    }
+    .map-pill-btn {
+      border: 1px solid #355884;
+      background: rgba(16, 33, 57, .92);
+      color: #eef5ff;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,.35);
+    }
+    .map-actions {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 10px;
+      z-index: 4;
+      background: rgba(17, 31, 50, .96);
+      border: 1px solid #2b4466;
+      border-radius: 14px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 12px 26px rgba(0,0,0,.48);
+      max-height: 55%;
+      overflow-y: auto;
+    }
+    .act-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .act-title { flex: 1; min-width: 0; }
+    .act-title b { display: block; font-size: 15px; color: #f1f5f9; }
+    .act-title span {
+      display: block;
+      font-size: 11.5px;
+      color: #93c5fd;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .lim-box {
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: #283c54;
+      text-align: center;
+      line-height: 1.15;
+      flex-shrink: 0;
+    }
+    .lim-box small { display: block; font-size: 9.5px; color: #cee0f0; }
+    .lim-box strong { display: block; font-size: 17px; color: #fff; }
+    .stop-btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 11px;
+      background: #b91c1c;
+      color: #fff;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .stop-btn.nav { background: #7f3845; }
+    .speed-strip {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: #0d2038;
+      border: 1px solid #20395b;
+    }
+    .speed-strip .num { font-size: 27px; font-weight: 700; color: #f8fafc; line-height: 1.1; }
+    .speed-strip .unit { font-size: 12px; color: #94a3b8; }
+    .speed-strip .src-pill {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #133829;
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+    .speed-strip .src-pill.gnss { background: #1e324d; color: #cbd9ec; }
+    .alert-strip {
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #3a2b14;
+      color: #fde68a;
+      border: 1px solid #6b4f1d;
+    }
+    .jam-strip {
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: #3b1f26;
+      color: #fca5a5;
+      border: 1px solid #753442;
+    }
+    .quick-nav-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 7px 5px 10px;
+      border-radius: 9px;
+      background: #18304d;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+    .quick-nav-strip span {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .quick-nav-strip button {
+      border: 0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      background: #15803d;
+      color: #fff;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .light-card {
+      width: 100%;
+      border: 1px solid #20395c;
+      border-radius: 12px;
+      background: #0d2038;
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+    }
+    .light-card:hover { background: #122a48; }
+    .light-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
+    .light-info { flex: 1; min-width: 0; }
+    .light-info b { display: block; font-size: 13.5px; color: #f1f5f9; }
+    .light-info span { display: block; font-size: 12px; margin-top: 1px; }
+    .light-sec { font-size: 21px; font-weight: 700; }
+    .profile-row { display: flex; gap: 5px; }
+    .profile-row button {
+      flex: 1;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 4px;
+      font: inherit;
+      font-size: 12px;
+      background: #1e324d;
+      color: #cbd9ec;
+      cursor: pointer;
+    }
+    .profile-row button.sel { background: #2563eb; color: #fff; font-weight: 600; }
+    .action-row { display: flex; gap: 6px; }
+    .action-row button {
+      flex: 1;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 6px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn-nav { background: #15803d; }
+    .btn-cruise { background: #b45309; }
+    .btn-sim { background: #28518b; }
+    .subtab-panel {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      padding: 12px;
+      background: #0b1220;
+      display: none;
+    }
+    .subtab-panel.active { display: block; }
+    .sub-card {
+      background: #13234a;
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid #263f73;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sub-card h3 { margin: 0 0 2px; font-size: 15px; color: #f1f5f9; }
+    .kv-row { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.5; }
+    .kv-row .k { width: 76px; color: #94a3b8; flex-shrink: 0; }
+    .kv-row .v { flex: 1; color: #e2e8f0; }
+
+    /* 5-tab Bottom Bar */
+    .phone-tabs {
+      height: 58px;
+      background: #111f32;
+      border-top: 1px solid #293953;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      flex-shrink: 0;
+    }
+    .phone-tabs button {
+      border: 0;
+      background: transparent;
+      color: #a6b7ce;
+      font: inherit;
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+    .phone-tabs button .ico { font-size: 16px; line-height: 1; }
+    .phone-tabs button.active { color: #dceaff; font-weight: 700; }
+    .phone-tabs button.active .ico { color: #8fb9ff; }
+
+    /* Right column: 360x360 receiver + scenario controls */
+    .right-top {
+      display: grid;
+      grid-template-columns: 372px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .bezel-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .bezel {
+      width: 368px;
+      height: 368px;
+      border-radius: 50%;
+      padding: 4px;
+      background: linear-gradient(145deg, #2d3e54, #121a26);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .6), inset 0 0 0 1.5px #465d79;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+    #receiverCanvas {
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      display: block;
+      background: #04070c;
+    }
+    .screen-tools {
+      display: flex;
+      gap: 7px;
+      width: 100%;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .screen-tools button {
+      border: 1px solid #35557a;
+      background: #13253c;
+      color: #dceaff;
+      border-radius: 9px;
+      padding: 6px 11px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .screen-tools button:hover { background: #1c3657; }
+    .screen-tools button.on { background: #194d38; border-color: #3db884; color: #d8ffec; }
+
+    /* Immersive fullscreen 1.85" round display modal */
+    .fs-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 16px;
+    }
+    .fs-overlay.open { display: flex; }
+    .fs-ring {
+      width: min(82vh, 82vw, 680px);
+      height: min(82vh, 82vw, 680px);
+      border-radius: 50%;
+      padding: 5px;
+      background: linear-gradient(145deg, #33465e, #0d141e);
+      box-shadow: 0 0 60px rgba(34, 96, 178, .28), inset 0 0 0 1.5px #4c6482;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #fsCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+      background: #04070c;
+    }
+    .fs-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .fs-bar button {
+      border: 1px solid #355377;
+      background: #132236;
+      color: #ebf3fc;
+      border-radius: 10px;
+      padding: 8px 13px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .fs-bar button:hover { background: #1f3959; }
+    .fs-bar button.close { background: #5a222d; border-color: #a64154; }
+    /* Simulated HarmonyOS Lockscreen Overlay inside phone screen */
+    .phone-lock-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: radial-gradient(circle at 50% 22%, #132238 0%, #050910 72%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding: 46px 18px 24px;
+      text-align: center;
+    }
+    .phone-lock-overlay.locked { display: flex; }
+    .lock-icon { font-size: 20px; color: #9eb7d6; margin-bottom: 8px; }
+    .lock-clock { font-size: 56px; font-weight: 700; color: #f4f8ff; letter-spacing: 1px; line-height: 1.05; }
+    .lock-date { font-size: 13px; color: #9bb1cb; margin: 6px 0 26px; }
+    .lock-notif {
+      width: 100%;
+      background: rgba(19, 35, 62, .92);
+      border: 1px solid #2f4f79;
+      border-radius: 16px;
+      padding: 13px 14px;
+      text-align: left;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+    }
+    .lock-notif-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #8bbcf7;
+      margin-bottom: 6px;
+    }
+    .lock-notif-title { font-size: 14px; font-weight: 700; color: #f3f8ff; margin-bottom: 4px; }
+    .lock-notif-body { font-size: 12px; color: #b7cae0; line-height: 1.55; }
+    .lock-unlock-btn {
+      margin-top: auto;
+      border: 1px solid #3c5f8a;
+      background: rgba(24, 46, 77, .9);
+      color: #eef5ff;
+      border-radius: 999px;
+      padding: 10px 24px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lock-unlock-btn:hover { background: #23436e; }
+    .lock-toggle-btn {
+      border: 1px solid #35557a;
+      background: #172b45;
+      color: #dceaff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lock-toggle-btn.locked { background: #4a3110; border-color: #a36f22; color: #ffe5a8; }
+    .scenario-list { display: flex; flex-direction: column; gap: 7px; }
+    button.ctl {
+      border: 1px solid #355377;
+      background: #182c45;
+      color: #ebf3fc;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font: inherit;
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+    }
+    button.ctl:hover { background: #213d61; }
+    button.ctl.active { background: #1d4e89; border-color: #77b5ff; color: #fff; font-weight: 600; }
+    button.ctl.amber { background: #4a3110; border-color: #a36f22; color: #ffe5a8; }
+    button.ctl.danger { background: #54202a; border-color: #a13c4f; color: #ffd9df; }
+    .sliders {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #233853;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field label { display: block; font-size: 12px; color: #b8cbe0; margin-bottom: 4px; }
+    .field input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .field select {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid #375375;
+      background: #0c1728;
+      color: #f3f8ff;
+      font: inherit;
+      font-size: 12.5px;
+    }
+    .diff-box {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--card2);
+      border: 1px solid #243954;
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: #bfd1e5;
+    }
+    .diff-box b { color: #f0f6ff; }
+    .diff-box .good { color: var(--green); font-weight: 600; }
+
+    /* Bottom telemetry / callback inspector */
+    .wire-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+    pre {
+      margin: 8px 0 0;
+      padding: 11px;
+      border-radius: 10px;
+      background: #08101c;
+      border: 1px solid #1f3149;
+      color: #9be0c1;
+      font: 11.5px/1.6 Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 240px;
+      overflow: auto;
+    }
+    @media (max-width: 1160px) {
+      .right-top { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 880px) {
+      .stage, .wire-grid, .sliders { grid-template-columns: 1fr; }
+      .bezel { transform: scale(0.9); margin: -16px auto; }
+    }
+    @media (max-width: 420px) {
+      main { padding: 14px 10px 28px; }
+      .phone-frame { width: 100%; }
+      .bezel { transform: scale(0.78); margin: -36px auto; }
+      h1 { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Navigation · HARMONYOS NEXT 1.3.18 (1000022)</div>
+  <h1>巡航并入导航 · 1.85″ 全屏 HUD 与锁屏红绿灯读秒保活演示</h1>
+  <p class="subtitle">5 栏导航融合高德巡航、1.85″ 360×360 全屏布局与顶部 1/4 圆弧剩余路程进度条，并加固手机锁屏后红绿灯读秒全链路保活（持久授权原地续激活 + 瞬态 IO 容错 + 800ms 后台心跳 + 唤醒零延迟补拉）。</p>
+
+  <section class="verify-banner" id="verifyBanner">
+    <div>
+      <b>已编译签名 HAP（1.3.18 / 1000022）</b><br>
+      大小：<span class="mono" id="hapSizeText">136,489,862 B (130.17 MB)</span><br>
+      SHA-256：<span class="mono" id="hapHashText">37810482…fb4fe</span>
+    </div>
+    <div>
+      <b>签名验签结果</b><br>
+      证书链：<span class="mono">249a4d97…06c9</span>（与已装 1.3.15 一致）<br>
+      Profile：<span class="mono">94fbf378…7512</span>（有效至 2027-11-30）
+    </div>
+    <div>
+      <b>锁屏红绿灯保活 + 高德巡航融合</b><br>
+      底部 5 栏：<b>导航 / 红绿灯 / 设备 / 状态 / 测试</b><br>
+      锁屏保活：<b>原地续权 + 瞬态容错 + 唤醒 nudge + 800ms 心跳</b>
+    </div>
+    <div>
+      <b>主机回归测试（HarmonyChecks）</b><br>
+      <b>16 / 16 测试套件全绿（126 项断言）</b><br>
+      含新增锁屏红绿灯保活与高德巡航合并回归
+    </div>
+  </section>
+
+  <div class="notice">
+    <b>预览边界说明：</b>本页面为浏览器端交互演示，直观还原 HarmonyOS 1.3.17 导航页 UI 结构（<code>Index.ets</code> + <code>SdkRelay.ets</code> + <code>NavigationRoadMap.ets</code>）以及 ESP32 1.85″ 接收屏（<code>UI_STANDBY / UI_CRUISE / UI_NAV</code>）同步协议。高德巡航回调、定位轨迹和红绿灯读秒由本地仿真引擎驱动，未连接物理手机或真机 BLE。
+  </div>
+
+  <section class="stage">
+    <!-- Left: HarmonyOS 1.3.18 Phone UI -->
+    <div class="card">
+      <h2>
+        <span>鸿蒙 1.3.18 手机端（5 栏）</span>
+        <span style="display:flex;gap:6px;align-items:center;">
+          <button class="lock-toggle-btn" id="lockPhoneBtn" type="button">🔒 模拟锁屏</button>
+          <span class="badge ok" id="phoneModeBadge">待机 · 导航页</span>
+        </span>
+      </h2>
+      <div class="phone-frame">
+        <div class="phone-screen">
+          <div class="phone-lock-overlay" id="phoneLockOverlay">
+            <div class="lock-icon">🔒 手机已锁屏</div>
+            <div class="lock-clock" id="lockClock">14:43</div>
+            <div class="lock-date">12 月 3 日 · 后台长时任务运行中</div>
+            <div class="lock-notif">
+              <div class="lock-notif-head">
+                <span>Navigation · 后台保活</span>
+                <span style="color:#45df8a;">● 持续推送</span>
+              </div>
+              <div class="lock-notif-title" id="lockNotifTitle">蓝牙和定位长时任务运行中</div>
+              <div class="lock-notif-body" id="lockNotifBody">
+                共享灯态持久授权已激活，800ms 后台心跳与 1.85″ 圆屏红绿灯读秒持续同步中。
+              </div>
+            </div>
+            <button class="lock-unlock-btn" id="unlockPhoneBtn" type="button">🔓 点亮并解锁手机</button>
+          </div>
+          <div class="phone-statusbar">
+            <span id="phoneClock">12:35</span>
+            <span>Navigation 1.3.18</span>
+            <span id="phoneBleDot" style="color:#45df8a;">● BLE</span>
+          </div>
+
+          <div class="phone-body">
+            <!-- Tab 0: 导航（已合并巡航） -->
+            <div class="nav-panel" id="tabPanel0">
+              <canvas id="mapCanvas" width="350" height="592"></canvas>
+
+              <div class="dest-bar-wrap">
+                <div class="dest-bar">
+                  <span class="icon">🔍</span>
+                  <input id="destInput" class="dest-input" type="text" placeholder="搜索目的地（巡航中也可直接选）" readonly>
+                  <button class="dest-mini-btn" id="destToggleBtn" type="button">选点</button>
+                </div>
+                <div class="dest-dropdown" id="destDropdown">
+                  <button class="dest-item" type="button" data-place="厚街万达广场|东莞市厚街镇康乐北路 6 号">
+                    厚街万达广场<small>东莞市厚街镇康乐北路 6 号 · 4.8 公里</small>
+                  </button>
+                  <button class="dest-item" type="button" data-place="松山湖风景区|东莞市松山湖沁园路">
+                    松山湖风景区<small>东莞市松山湖沁园路 · 18.6 公里</small>
+                  </button>
+                  <button class="dest-item" type="button" data-place="南城汇一城|东莞市南城街道鸿福路 200 号">
+                    南城汇一城<small>东莞市南城街道鸿福路 200 号 · 9.2 公里</small>
+                  </button>
+                  <button class="dest-item" type="button" data-place="">
+                    清除已选目的地<small>回到无目的地状态</small>
+                  </button>
+                </div>
+              </div>
+
+              <div class="map-overlay-btns" id="mapOverlayBtns"></div>
+
+              <div class="map-actions" id="mapActions"></div>
+            </div>
+
+            <!-- Tab 1: 红绿灯 -->
+            <div class="subtab-panel" id="tabPanel1">
+              <div class="sub-card">
+                <h3>红绿灯领航桥接</h3>
+                <div style="font-size:12px;color:#9eb3cb;">由导航页红绿灯卡片点击跳转（现为 <code>activeMenu = 1</code>）。</div>
+                <div class="kv-row"><span class="k">桥接来源</span><span class="v" style="color:#67ebb0;">卓易通共享文件 · 实时同步</span></div>
+                <div class="kv-row"><span class="k">监测方向</span><span class="v" id="pilotDirText">直行</span></div>
+                <div class="profile-row" id="pilotDirRow">
+                  <button type="button" data-dir="1">左转</button>
+                  <button type="button" data-dir="2" class="sel">直行</button>
+                  <button type="button" data-dir="3">右转</button>
+                  <button type="button" data-dir="4">掉头</button>
+                </div>
+                <div class="profile-row" id="pilotLampRow">
+                  <button type="button" data-lamp="2">切红灯 18s</button>
+                  <button type="button" data-lamp="4" class="sel">切绿灯 26s</button>
+                  <button type="button" data-lamp="8">切黄灯 3s</button>
+                  <button type="button" data-lamp="0">无灯态</button>
+                </div>
+                <div style="margin-top:4px;padding:10px;border-radius:10px;background:#0b1b45;border:1px solid #223b6e;">
+                  <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:5px;">锁屏读秒保活</div>
+                  <div class="kv-row"><span class="k">后台保活</span><span class="v" style="color:#3ddc84;">蓝牙和定位长时任务运行中</span></div>
+                  <div class="kv-row"><span class="k">文件续权</span><span class="v" style="color:#3ddc84;">持久授权（锁屏可自动续读）</span></div>
+                  <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;line-height:1.5;">
+                    锁屏时自动触发 <code>nudge()</code> 抢鲜推帧 + 800ms 后台心跳 + 瞬态 IO 8 次容错，确保 1.85″ 圆屏持续读秒不中断。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: 设备 -->
+            <div class="subtab-panel" id="tabPanel2">
+              <div class="sub-card">
+                <h3>ESP32 接收端（BLE）</h3>
+                <div class="kv-row"><span class="k">设备名称</span><span class="v">NaviRelay-185</span></div>
+                <div class="kv-row"><span class="k">连接状态</span><span class="v" id="devConnText" style="color:#45df8a;">已连接 · MTU 517</span></div>
+                <div class="kv-row"><span class="k">数据通道</span><span class="v">0xFFE1 JSON + 0xFFE2 2bpp 位图</span></div>
+                <button class="ctl danger" id="toggleBleBtn" type="button" style="text-align:center;">断开连接</button>
+              </div>
+            </div>
+
+            <!-- Tab 3: 状态 -->
+            <div class="subtab-panel" id="tabPanel3">
+              <div class="sub-card" id="statusCardBody"></div>
+            </div>
+
+            <!-- Tab 4: 测试 -->
+            <div class="subtab-panel" id="tabPanel4">
+              <div class="sub-card">
+                <h3>测试与诊断</h3>
+                <div style="font-size:12px;color:#9eb3cb;">可一键触发标准导航/高德巡航/兜底测速情景验证。</div>
+                <button class="ctl" type="button" onclick="applyScenario('cruise_normal')">启动高德巡航（含测速眼与拥堵）</button>
+                <button class="ctl" type="button" onclick="applyScenario('cruise_gnss_fallback')">模拟高德丢速 → 系统 GNSS 兜底</button>
+                <button class="ctl" type="button" onclick="applyScenario('nav_motor')">启动摩托车避高速导航</button>
+                <button class="ctl danger" type="button" onclick="applyScenario('idle')">停止全部会话</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5-tab Bottom Bar (no standalone 巡航 tab) -->
+          <nav class="phone-tabs" id="phoneTabs" aria-label="鸿蒙 1.3.17 五栏底部导航">
+            <button type="button" class="active" data-tab="0"><span class="ico">🧭</span><span>导航</span></button>
+            <button type="button" data-tab="1"><span class="ico">🚦</span><span>红绿灯</span></button>
+            <button type="button" data-tab="2"><span class="ico">📡</span><span>设备</span></button>
+            <button type="button" data-tab="3"><span class="ico">📈</span><span>状态</span></button>
+            <button type="button" data-tab="4"><span class="ico">🔧</span><span>测试</span></button>
+          </nav>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: 1.85" 360x360 Receiver + Interactive Scenarios -->
+    <div class="card">
+      <h2>
+        <span>1.85″ 360×360 圆屏同步 + 高德巡航场景控制</span>
+        <span class="badge amber" id="receiverStateBadge">UI_STANDBY</span>
+      </h2>
+
+      <div class="right-top">
+        <div class="bezel-col">
+          <div class="bezel">
+            <canvas id="receiverCanvas" width="360" height="360"></canvas>
+          </div>
+          <div class="screen-tools">
+            <button id="openFsBtn" type="button">⛶ 全屏显示 1.85″ 圆屏</button>
+            <button id="toggleSafeRingBtn" type="button">◎ 安全圆 R=170 校准</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="scenario-list">
+            <button class="ctl amber" id="scCruiseNormal" type="button">① 启动高德巡航（限速 60 + 测速拍照 + 拥堵）</button>
+            <button class="ctl danger" id="scCruiseOverspeed" type="button">② 巡航超速告警（74 km/h > 限速 60 · 边缘渐变红光）</button>
+            <button class="ctl danger" id="scNavOverspeed" type="button">③ 导航超速告警（74 km/h > 限速 60 · 边缘渐变红光）</button>
+            <button class="ctl" id="scCruiseGnss" type="button">④ 高德测速过期 → 自动切换系统 GNSS 兜底</button>
+            <button class="ctl" id="scCamIsolation" type="button">⑤ 安全边界：电子眼限速 50 不污染路段 cr_lim</button>
+            <button class="ctl" id="scNavMotor" type="button">⑥ 巡航中选目的地 → 摩托车避高速导航（6 车道 + FFE2）</button>
+            <button class="ctl" id="scIdle" type="button">⑦ 停止并返回待机表盘</button>
+          </div>
+
+          <div class="sliders">
+            <div class="field">
+              <label>高德实时车速：<b id="speedLbl">54.2</b> km/h</label>
+              <input id="speedSlider" type="range" min="0" max="115" step="0.5" value="54.2">
+            </div>
+            <div class="field">
+              <label>高德路段限速（onUpdateNaviSpeedLimitSection）</label>
+              <select id="limitSelect">
+                <option value="-1">无路段限速（speed=0）</option>
+                <option value="40">40 km/h</option>
+                <option value="60" selected>60 km/h</option>
+                <option value="80">80 km/h</option>
+                <option value="100">100 km/h</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>高德巡航电子眼 / 道路设施</label>
+              <select id="facilitySelect">
+                <option value="cam_speed" selected>测速拍照（260m · 限速60）</option>
+                <option value="cam_red">闯红灯拍照（190m · 限速50）</option>
+                <option value="curve">急弯路段（180m）</option>
+                <option value="tunnel">前方隧道（350m）</option>
+                <option value="none">无设施提醒</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>高德前方拥堵提醒</label>
+              <select id="jamSelect">
+                <option value="on" selected>环莞快速路拥堵 · 1.2 公里 · 约 6 分钟</option>
+                <option value="off">路况畅通（无拥堵提醒）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>导航车道图标预设（官方 48×48 位图）</label>
+              <select id="lanePresetSelect">
+                <option value="mixed6" selected>6 车道复合：直/左/直+左/右/直+右/掉头</option>
+                <option value="fast4">4 车道快速路：左/直/直/直+右</option>
+                <option value="uturn3">3 车道掉头口：直+左+掉头/直/右</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>剩余路程（顶部 1/4 弧）：<b id="remainLbl">4.8</b> / 12.0 km</label>
+              <input id="remainSlider" type="range" min="0" max="12" step="0.1" value="4.8">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diff-box" id="explainBox"></div>
+    </div>
+  </section>
+
+  <!-- Bottom: AMap SDK Callback Stream & BLE Protocol Inspector -->
+  <section class="wire-grid">
+    <div class="card">
+      <h2>
+        <span>高德 SDK 巡航 / 导航回调流</span>
+        <span class="badge ok">setCruiseDetectedMode(3) · startAimlessMode(3)</span>
+      </h2>
+      <pre id="sdkLogOut"></pre>
+    </div>
+    <div class="card">
+      <h2>
+        <span>BLE 0xFFE1 JSON 载荷 &amp; 0xFFE2 位图状态</span>
+        <span class="badge" id="budgetBadge">0 / 500 B</span>
+      </h2>
+      <pre id="wireOut"></pre>
+    </div>
+  </section>
+</main>
+
+<!-- Immersive 1.85" Fullscreen Overlay -->
+<div class="fs-overlay" id="fsOverlay" role="dialog" aria-label="1.85 寸圆屏全屏预览">
+  <div class="fs-ring">
+    <canvas id="fsCanvas" width="720" height="720"></canvas>
+  </div>
+  <div class="fs-bar">
+    <button type="button" onclick="applyScenario('nav_motor')">高德导航（6 车道）</button>
+    <button type="button" onclick="applyScenario('nav_overspeed')">导航超速边缘红光</button>
+    <button type="button" onclick="cycleRemainDemo()">切换剩余路程进度</button>
+    <button type="button" onclick="applyScenario('cruise_normal')">高德巡航</button>
+    <button type="button" onclick="applyScenario('cruise_overspeed')">巡航超速边缘红光</button>
+    <button type="button" onclick="applyScenario('idle')">待机表盘</button>
+    <button id="fsSafeBtn" type="button" onclick="toggleSafeRing()">◎ 安全圆 R=170</button>
+    <button class="close" id="closeFsBtn" type="button">✕ 退出全屏 (ESC)</button>
+  </div>
+</div>
+
+<script src="official_icons.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+const LANE_PRESETS = {
+  mixed6: {
+    act: 9,
+    lanes: [0, 1, 2, 3, 4, 5],
+    laneOpt: [1, 0, 1, 0, 1, 0],
+    laneRecDir: [1, 0, 1, 0, 1, 0],
+  },
+  fast4: {
+    act: 3,
+    lanes: [1, 0, 0, 4],
+    laneOpt: [0, 1, 1, 1],
+    laneRecDir: [0, 1, 1, 4],
+  },
+  uturn3: {
+    act: 2,
+    lanes: [16, 0, 3],
+    laneOpt: [1, 0, 0],
+    laneRecDir: [2, 0, 0],
+  },
+};
+
+const iconCache = new Map();
+function decodeB64(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function getOfficialTurnCanvas(actCode, rgb) {
+  const db = window.AMAP_OFFICIAL_ICONS;
+  if (!db) return null;
+  const spec = db.turns[actCode] || db.turns[9];
+  if (!spec) return null;
+  const key = `turn:${actCode}:${rgb.join(',')}`;
+  if (iconCache.has(key)) return iconCache.get(key);
+  const bytes = decodeB64(spec.b64);
+  const off = document.createElement('canvas');
+  off.width = spec.w;
+  off.height = spec.h;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(spec.w, spec.h);
+  const bpr = (spec.w + 7) >> 3;
+  for (let y = 0; y < spec.h; y++) {
+    const row = y * bpr;
+    for (let x = 0; x < spec.w; x++) {
+      if (bytes[row + (x >> 3)] & (0x80 >> (x & 7))) {
+        const p = (y * spec.w + x) * 4;
+        img.data[p] = rgb[0];
+        img.data[p + 1] = rgb[1];
+        img.data[p + 2] = rgb[2];
+        img.data[p + 3] = 255;
+      }
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  iconCache.set(key, off);
+  return off;
+}
+
+function getOfficialLaneCanvas(code, opt, recDir) {
+  const db = window.AMAP_OFFICIAL_ICONS;
+  if (!db) return null;
+  const fullSpec = db.lanes[code] || db.lanes[0];
+  if (!fullSpec) return null;
+  const key = `lane:${code}:${opt}:${recDir}`;
+  if (iconCache.has(key)) return iconCache.get(key);
+
+  const fullBytes = decodeB64(fullSpec.b64);
+  const partList = [];
+  if (opt && recDir > 0) {
+    for (const bit of [1, 2, 4]) {
+      if ((recDir & bit) && db.laneParts[`${code}:${bit}`]) {
+        partList.push(decodeB64(db.laneParts[`${code}:${bit}`].b64));
+      }
+    }
+  }
+
+  const off = document.createElement('canvas');
+  off.width = fullSpec.w;
+  off.height = fullSpec.h;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(fullSpec.w, fullSpec.h);
+  const bpr = (fullSpec.w + 7) >> 3;
+  const activeRgb = [245, 252, 255, 255];   // 纯净高亮白（与真机一致，对比最清晰）
+  const mutedRgb = [84, 108, 136, 210];     // 沉稳冷灰蓝（非推荐分支）
+
+  for (let y = 0; y < fullSpec.h; y++) {
+    const row = y * bpr;
+    for (let x = 0; x < fullSpec.w; x++) {
+      const bitMask = 0x80 >> (x & 7);
+      const idx = row + (x >> 3);
+      if (!(fullBytes[idx] & bitMask)) continue;
+      let isActive = false;
+      if (opt) {
+        if (partList.length > 0) {
+          for (let k = 0; k < partList.length; k++) {
+            if (partList[k][idx] & bitMask) { isActive = true; break; }
+          }
+        } else {
+          isActive = true;
+        }
+      }
+      const col = isActive ? activeRgb : mutedRgb;
+      const p = (y * fullSpec.w + x) * 4;
+      img.data[p] = col[0];
+      img.data[p + 1] = col[1];
+      img.data[p + 2] = col[2];
+      img.data[p + 3] = col[3];
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  iconCache.set(key, off);
+  return off;
+}
+
+const state = {
+  activeTab: 0,
+  mode: 'idle', // 'idle' | 'cruise' | 'navigation' | 'simulation'
+  bleConnected: true,
+  routeProfile: 'motor_avoid_highway',
+  selectedPlace: null,
+  destOpen: false,
+  // Telemetry
+  amapSpeedKmh: 54.2,
+  amapSpeedFresh: true,
+  gnssSpeedKmh: 51.8,
+  roadLimit: 60,
+  facility: 'cam_speed',
+  jamOn: true,
+  overspeedHeld: false,
+  // Navigation demo fields
+  navRoad: '环莞快速路',
+  navNextRoad: '厚街大道',
+  navSegDis: 280,
+  navTotalDis: 12000,
+  navRemainDis: 4800,
+  navRemainSec: 540,
+  navAct: 9,
+  lanes: [0, 1, 2, 3, 4, 5],
+  laneOpt: [1, 0, 1, 0, 1, 0],
+  laneRecDir: [1, 0, 1, 0, 1, 0],
+  // Traffic light
+  pilotDir: 2,
+  lampStatus: 4, // 2=red, 4=green, 8=yellow, 0=none
+  lampSec: 26,
+  // Map follow & drag state
+  following: true,
+  returnCountdown: 0,
+  panX: 0,
+  panY: 0,
+  dragging: false,
+  dragLastX: 0,
+  dragLastY: 0,
+  vehicleT: 0,
+  showSafeRing: false,
+  fullscreenOpen: false,
+  phoneLocked: false,
+  sdkLogs: [],
+};
+
+const FACILITY_MAP = {
+  cam_speed: { text: '前方 260 米 · 测速拍照（限速 60）', type: 4, dist: 260, lim: 60, camera: true },
+  cam_red: { text: '前方 190 米 · 闯红灯拍照（限速 50）', type: 92, dist: 190, lim: 50, camera: true },
+  curve: { text: '前方 180 米 · 急弯路段', type: 22, dist: 180, lim: 0, camera: false },
+  tunnel: { text: '前方 350 米 · 前方隧道', type: 58, dist: 350, lim: 0, camera: false },
+  none: null,
+};
+const DIR_LABELS = { 1: '左转', 2: '直行', 3: '右转', 4: '掉头' };
+const PROFILE_LABELS = { drive: '驾车', motor: '摩托车', motor_avoid_highway: '摩托避高速' };
+
+function pushLog(line) {
+  const now = new Date();
+  const ts = now.toTimeString().slice(0, 8);
+  state.sdkLogs.unshift(`[${ts}] ${line}`);
+  if (state.sdkLogs.length > 14) state.sdkLogs.length = 14;
+  $('sdkLogOut').textContent = state.sdkLogs.join('\n');
+}
+
+function effectiveCruiseSpeed() {
+  if (state.mode !== 'cruise') return { kmh: -1, source: '' };
+  if (state.amapSpeedFresh) return { kmh: state.amapSpeedKmh, source: '高德地图' };
+  return { kmh: state.gnssSpeedKmh, source: '系统 GNSS' };
+}
+
+function effectiveAlert() {
+  if (state.mode !== 'cruise') return '';
+  const f = FACILITY_MAP[state.facility];
+  return f ? f.text : '';
+}
+
+function effectiveJam() {
+  if (state.mode !== 'cruise' || !state.jamOn) return '';
+  return '环莞快速路拥堵 · 1.2 公里 · 约 6 分钟';
+}
+
+function lampMeta() {
+  if (state.mode === 'simulation') return { text: '模拟模式', color: '#9aaac2', sec: -1 };
+  if (state.lampStatus === 2 && state.lampSec > 0) return { text: '红灯', color: '#ff787c', sec: state.lampSec };
+  if (state.lampStatus === 4 && state.lampSec > 0) return { text: '绿灯', color: '#56dca0', sec: state.lampSec };
+  if (state.lampStatus === 8 && state.lampSec > 0) return { text: '黄灯', color: '#f6c65a', sec: state.lampSec };
+  return { text: '暂无有效灯态', color: '#9aaac2', sec: -1 };
+}
+
+function lightCardHtml() {
+  const l = lampMeta();
+  return `
+    <button class="light-card" type="button" onclick="switchTab(1)">
+      <span class="light-dot" style="background:${l.color};"></span>
+      <span class="light-info">
+        <b>路口红绿灯</b>
+        <span style="color:${l.color};">${DIR_LABELS[state.pilotDir]} · ${l.text}</span>
+      </span>
+      ${l.sec > 0 ? `<span class="light-sec" style="color:${l.color};">${l.sec} 秒</span>` : ''}
+      <span style="color:#9aaac2;font-size:17px;">›</span>
+    </button>`;
+}
+
+function renderPhoneUI() {
+  // Bottom tabs & panels
+  document.querySelectorAll('#phoneTabs button').forEach(btn => {
+    const idx = Number(btn.dataset.tab);
+    btn.classList.toggle('active', idx === state.activeTab);
+  });
+  $('tabPanel0').style.display = state.activeTab === 0 ? 'flex' : 'none';
+  for (let i = 1; i <= 4; i++) {
+    $('tabPanel' + i).classList.toggle('active', state.activeTab === i);
+  }
+
+  // Destination input state
+  const inRoute = state.mode === 'navigation' || state.mode === 'simulation';
+  $('destInput').value = state.selectedPlace ? state.selectedPlace.name : '';
+  $('destToggleBtn').textContent = state.destOpen ? '收起' : (inRoute ? '导航中' : '选点');
+  $('destToggleBtn').disabled = inRoute;
+  $('destDropdown').classList.toggle('open', state.destOpen && !inRoute);
+
+  // Map overlay buttons (全览 / 跟随)
+  const overlayBtns = [];
+  if (inRoute) {
+    overlayBtns.push(`<button class="map-pill-btn" type="button" onclick="panPreview()">全览</button>`);
+  }
+  if (!state.following && (state.mode !== 'idle')) {
+    overlayBtns.push(`<button class="map-pill-btn" type="button" onclick="resumeFollow()">跟随${state.returnCountdown > 0 ? ' (' + state.returnCountdown + 's)' : ''}</button>`);
+  }
+  $('mapOverlayBtns').innerHTML = overlayBtns.join('');
+
+  // Floating mapActions card (exact parity with Index.ets 1.3.17)
+  const actionsEl = $('mapActions');
+  actionsEl.style.display = state.destOpen ? 'none' : 'flex';
+  if (state.mode === 'navigation' || state.mode === 'simulation') {
+    const isSim = state.mode === 'simulation';
+    const limText = state.roadLimit > 0 ? String(state.roadLimit) : '—';
+    actionsEl.innerHTML = `
+      <div class="act-head">
+        <div class="act-title">
+          <b>${isSim ? '模拟导航' : '高德导航'}</b>
+          <span>${PROFILE_LABELS[state.routeProfile]} · 剩余 ${(state.navRemainDis / 1000).toFixed(1)} 公里 · ${Math.ceil(state.navRemainSec / 60)} 分钟</span>
+        </div>
+        <div class="lim-box"><small>路段限速</small><strong>${limText}</strong><small>km/h</small></div>
+        <button class="stop-btn nav" type="button" onclick="stopSession()">${isSim ? '停止模拟' : '停止导航'}</button>
+      </div>
+      <div style="font-size:12.5px;color:#cbd9ec;">${state.navSegDis} 米后进入 ${state.navNextRoad}（当前：${state.navRoad}）</div>
+      ${lightCardHtml()}`;
+  } else if (state.mode === 'cruise') {
+    const spd = effectiveCruiseSpeed();
+    const alert = effectiveAlert();
+    const jam = effectiveJam();
+    const limText = state.roadLimit > 0 ? String(state.roadLimit) : '—';
+    actionsEl.innerHTML = `
+      <div class="act-head">
+        <div class="act-title">
+          <b>高德巡航</b>
+          <span>${spd.source ? spd.source + '实时数据' : '等待高德定位 · 可见 14 颗'}</span>
+        </div>
+        <div class="lim-box"><small>路段限速</small><strong>${limText}</strong><small>km/h</small></div>
+        <button class="stop-btn" type="button" onclick="stopSession()">停止巡航</button>
+      </div>
+      <div class="speed-strip">
+        <span class="num">${spd.kmh >= 0 ? spd.kmh.toFixed(1) : '--'}</span>
+        <span class="unit">km/h</span>
+        <span class="src-pill ${spd.source === '系统 GNSS' ? 'gnss' : ''}">${spd.source || '等待测速'}</span>
+      </div>
+      ${alert ? `<div class="alert-strip">${alert}</div>` : ''}
+      ${jam ? `<div class="jam-strip">${jam}</div>` : ''}
+      ${state.selectedPlace ? `
+        <div class="quick-nav-strip">
+          <span>目的地：${state.selectedPlace.name}</span>
+          <button type="button" onclick="startNavigation(false)">直接导航</button>
+        </div>` : ''}
+      ${lightCardHtml()}`;
+  } else {
+    actionsEl.innerHTML = `
+      ${lightCardHtml()}
+      <div class="profile-row">
+        ${['drive', 'motor', 'motor_avoid_highway'].map(p =>
+          `<button type="button" class="${state.routeProfile === p ? 'sel' : ''}" onclick="setProfile('${p}')">${PROFILE_LABELS[p]}</button>`
+        ).join('')}
+      </div>
+      <div class="action-row">
+        <button class="btn-nav" type="button" onclick="startNavigation(false)">开始导航</button>
+        <button class="btn-cruise" type="button" onclick="startCruise()">高德巡航</button>
+        <button class="btn-sim" type="button" onclick="startNavigation(true)">模拟导航</button>
+      </div>`;
+  }
+
+  // Phone top status badge & tab 3 Status card
+  const modeLabel = {
+    idle: '待机 · 导航页',
+    cruise: '高德巡航中 · 导航页',
+    navigation: '高德导航中 · 导航页',
+    simulation: '模拟导航中 · 导航页',
+  }[state.mode];
+  $('phoneModeBadge').textContent = modeLabel;
+  $('phoneModeBadge').className = 'badge ' + (state.mode === 'cruise' ? 'amber' : (state.mode === 'idle' ? '' : 'ok'));
+  $('phoneBleDot').textContent = state.bleConnected ? '● BLE' : '○ 断开';
+  $('phoneBleDot').style.color = state.bleConnected ? '#45df8a' : '#ff6473';
+  $('devConnText').textContent = state.bleConnected ? '已连接 · MTU 517' : '未连接';
+  $('devConnText').style.color = state.bleConnected ? '#45df8a' : '#ff6473';
+  $('toggleBleBtn').textContent = state.bleConnected ? '断开连接' : '扫描并重连 NaviRelay-185';
+  $('toggleBleBtn').className = state.bleConnected ? 'ctl danger' : 'ctl active';
+
+  const spd = effectiveCruiseSpeed();
+  const speedText = state.mode === 'cruise'
+    ? `${spd.kmh.toFixed(1)} km/h · ${spd.source}`
+    : (inRoute ? `${state.amapSpeedKmh.toFixed(1)} km/h` : '--');
+  $('statusCardBody').innerHTML = `
+    <h3>运行状态</h3>
+    <div class="kv-row"><span class="k">导航数据</span><span class="v" style="color:#93c5fd;">${
+      state.mode === 'cruise' ? `高德巡航中 · ${spd.kmh.toFixed(1)} km/h` :
+      state.mode === 'navigation' ? `导航中 ${state.navRoad}` :
+      state.mode === 'simulation' ? `模拟导航中 ${state.navRoad}` : '高德导航已就绪'
+    }</span></div>
+    <div class="kv-row"><span class="k">ESP32</span><span class="v" style="color:${state.bleConnected ? '#45df8a' : '#ff6473'};">${state.bleConnected ? '已连接（MTU 517）' : '未连接'}</span></div>
+    <div class="kv-row"><span class="k">实时车速</span><span class="v">${speedText}</span></div>
+    <div class="kv-row"><span class="k">路段限速</span><span class="v">${state.roadLimit > 0 ? state.roadLimit + ' km/h' : '--'}</span></div>
+    <div class="kv-row"><span class="k">后台运行</span><span class="v" style="color:#fde68a;">${state.mode === 'idle' ? '未启动' : '定位和蓝牙长时任务运行中'}</span></div>`;
+
+  // Explain card
+  const box = $('explainBox');
+  if (state.mode === 'cruise') {
+    box.innerHTML = `
+      <b>当前状态：高德巡航已融入导航页（无独立巡航 Tab）</b><br>
+      • 测速源：<span class="good">${spd.source}</span>（<code>SdkRelay.getAmapCruiseSpeedTenths</code> 3 秒租约优先，失效自动回落系统 GNSS）；<br>
+      • 路段限速：<b>${state.roadLimit > 0 ? state.roadLimit + ' km/h' : '无'}</b>（仅接受 <code>onUpdateNaviSpeedLimitSection</code> 的 5 秒租约，前方电子眼限速只作提醒绝不污染 <code>cr_lim</code>）；<br>
+      • 地图跟随：拖动左侧地图试试看——右上角自动出现“跟随”按钮，5 秒无操作自动归位车辆居中。`;
+  } else if (state.mode === 'navigation' || state.mode === 'simulation') {
+    box.innerHTML = `
+      <b>当前状态：${state.mode === 'simulation' ? '模拟导航' : '高德实时导航'}（${PROFILE_LABELS[state.routeProfile]}）</b><br>
+      • 6 车道复合箭头走 <code>0..23</code> 固件协议码 + <code>frontLane</code> 绿推荐，道路名走 <code>0xFFE2</code> 2bpp 位图通道；<br>
+      • 路段限速在导航页内同路段持续显示，直到 SDK 报 <code>0</code> / 偏航重算 / 结束导航。`;
+  } else {
+    box.innerHTML = `
+      <b>当前状态：待机（底部 5 栏：导航 / 红绿灯 / 设备 / 状态 / 测试）</b><br>
+      • 原先独立的“巡航”标签页已直接合并进“导航”页底部操作卡，点击 <span class="good">高德巡航</span> 即可在地图页面直接启动高德巡航；<br>
+      • 巡航过程中也随时可点顶部搜索框选目的地并一键 <span class="good">直接导航</span>。`;
+  }
+
+  renderWire();
+}
+
+function buildWirePayload() {
+  const now = new Date();
+  const clock = now.toTimeString().slice(0, 5);
+  const obj = { v: 2, ts: Date.now(), clock };
+  if (state.mode === 'navigation' || state.mode === 'simulation') {
+    obj.nav_active = 1;
+    obj.amap_conn = 1;
+    obj.act = state.navAct;
+    obj.dist_m = state.navRemainDis;
+    obj.time_s = state.navRemainSec;
+    obj.next_m = state.navSegDis;
+    obj.road = state.navRoad;
+    obj.next_road = state.navNextRoad;
+    obj.spd = Math.round(state.amapSpeedKmh);
+    if (state.mode === 'navigation' && state.roadLimit > 0) obj.spd_limit = state.roadLimit;
+    obj.lane_arrow = state.lanes;
+    obj.lane_opt = state.laneOpt;
+    obj.lane_rec_dir = state.laneRecDir;
+  } else if (state.mode === 'cruise') {
+    const spd = effectiveCruiseSpeed();
+    obj.status = 'cruise_only';
+    if (spd.kmh >= 0) {
+      obj.cr_spd = Math.round(spd.kmh * 10);
+      obj.cr_ttl_ms = 2800;
+    }
+    if (state.roadLimit > 0) {
+      obj.cr_lim = state.roadLimit;
+      obj.cr_lim_ttl_ms = 4600;
+    }
+  } else {
+    obj.status = 'idle';
+  }
+  const l = lampMeta();
+  if (l.sec > 0 && state.mode !== 'simulation') {
+    obj.tl_src = 2;
+    obj.tl_dir = state.pilotDir;
+    obj.tl_status = state.lampStatus;
+    obj.tl_s = l.sec;
+    obj.tl_ttl_ms = 3900;
+  }
+  return obj;
+}
+
+function renderWire() {
+  const obj = buildWirePayload();
+  const json = JSON.stringify(obj, null, 2);
+  const compact = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(compact).length;
+  $('budgetBadge').textContent = `${bytes} / 500 B` + (state.bleConnected ? '' : '（未发送）');
+  $('budgetBadge').className = 'badge ' + (bytes <= 500 ? 'ok' : 'warn');
+  const ffe2Note = state.mode === 'navigation' || state.mode === 'simulation'
+    ? `\n\n--- 0xFFE2 2bpp 位图通道 ---\nArea 1 (当前路名): "${state.navRoad}" -> "NB" 24B 头 + 2bpp mask\nArea 2 (下一路名): "${state.navNextRoad}" -> "NB" 24B 头 + 2bpp mask`
+    : `\n\n--- 0xFFE2 2bpp 位图通道 ---\nArea 4 (待机标题): "Navigation" 已同步（巡航态不占用路名区）`;
+  $('wireOut').textContent = json + ffe2Note;
+}
+
+// ---------- Map Canvas Renderer (simulated AMap road surface) ----------
+function drawMap() {
+  const c = $('mapCanvas');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Base daytime-dusk readable map palette matching AMap normal style
+  ctx.fillStyle = '#dce6ec';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  const t = state.vehicleT;
+  const followShiftY = state.following ? (t % 120) : 0;
+  ctx.translate(state.panX, state.panY + followShiftY);
+
+  // Park & water blocks
+  ctx.fillStyle = '#c2dec9';
+  ctx.fillRect(-160, -140, 190, 210);
+  ctx.fillRect(245, 220, 210, 230);
+  ctx.fillStyle = '#b4d8f2';
+  ctx.beginPath();
+  ctx.moveTo(-120, 400);
+  ctx.quadraticCurveTo(100, 360, 480, 440);
+  ctx.lineTo(480, 510);
+  ctx.quadraticCurveTo(100, 430, -120, 470);
+  ctx.closePath();
+  ctx.fill();
+
+  // Secondary streets
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 10;
+  for (let y = -160; y <= 760; y += 120) {
+    ctx.beginPath(); ctx.moveTo(-160, y); ctx.lineTo(540, y); ctx.stroke();
+  }
+  for (let x = -80; x <= 480; x += 110) {
+    ctx.beginPath(); ctx.moveTo(x, -200); ctx.lineTo(x, 760); ctx.stroke();
+  }
+
+  // Main arterial road (环莞快速路)
+  ctx.strokeStyle = '#f5cb6c';
+  ctx.lineWidth = 22;
+  ctx.beginPath();
+  ctx.moveTo(175, -240);
+  ctx.lineTo(175, 780);
+  ctx.stroke();
+  ctx.strokeStyle = '#e0ac41';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([12, 10]);
+  ctx.beginPath();
+  ctx.moveTo(175, -240);
+  ctx.lineTo(175, 780);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Congestion red overlay ahead in cruise mode
+  if (state.mode === 'cruise' && state.jamOn) {
+    ctx.strokeStyle = '#e53935';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(175, 55);
+    ctx.lineTo(175, 195);
+    ctx.stroke();
+  }
+
+  // Planned blue polyline in navigation/simulation mode
+  if (state.mode === 'navigation' || state.mode === 'simulation') {
+    ctx.strokeStyle = '#166dea';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(175, 310);
+    ctx.lineTo(175, 160);
+    ctx.lineTo(285, 160);
+    ctx.lineTo(285, 70);
+    ctx.stroke();
+    // Destination pin
+    ctx.fillStyle = '#e53935';
+    ctx.beginPath(); ctx.arc(285, 70, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(285, 70, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Ahead AMap camera/facility pin in cruise mode
+  if (state.mode === 'cruise' && FACILITY_MAP[state.facility]) {
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath(); ctx.arc(175, 155, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(FACILITY_MAP[state.facility].camera ? '📷' : '!', 175, 159);
+  }
+
+  // Road label
+  ctx.fillStyle = '#334c69';
+  ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('环莞快速路', 194, 240);
+  ctx.fillText('厚街大道', 218, 150);
+
+  ctx.restore();
+
+  // Vehicle marker (centered anchor when following)
+  const vx = 175 + (state.following ? 0 : state.panX);
+  const vy = 265 + (state.following ? 0 : state.panY);
+  ctx.save();
+  ctx.translate(vx, vy);
+  // Accuracy halo
+  ctx.fillStyle = state.mode === 'cruise' ? 'rgba(245, 158, 11, 0.22)' : 'rgba(22, 109, 234, 0.22)';
+  ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+  // Arrow
+  ctx.fillStyle = '#166dea';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -15);
+  ctx.lineTo(11, 12);
+  ctx.lineTo(0, 6);
+  ctx.lineTo(-11, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- 1.85" 360x360 Fullscreen-Fill Round Receiver Renderer ----------
+function drawSafeCalibrationOverlay(ctx) {
+  if (!state.showSafeRing) return;
+  ctx.save();
+  // Physical 1.85" screen edge R=180
+  ctx.strokeStyle = 'rgba(255, 100, 115, 0.85)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(180, 180, 179.2, 0, Math.PI * 2); ctx.stroke();
+  // Firmware SAFE_R = 170 calibration ring
+  ctx.strokeStyle = 'rgba(77, 163, 255, 0.9)';
+  ctx.lineWidth = 1.25;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.arc(180, 180, 170, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(77, 163, 255, 0.95)';
+  ctx.font = 'bold 9.5px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('R=170 · 360×360', 180, 344);
+  ctx.restore();
+}
+
+function pilotDirTurnCode(dir) {
+  if (dir === 1) return 2; // 左转
+  if (dir === 3) return 3; // 右转
+  if (dir === 4) return 8; // 掉头
+  return 9;                // 直行
+}
+
+function drawTopQuarterProgressArc(ctx) {
+  // 屏幕正顶部 1/4 圆弧（90°）：左起 -135°（起点）至右止 -45°（终点），r=169 完美落于 1.85" 360×360 圆屏内
+  const CX = 180, CY = 180, R = 169;
+  const startA = -Math.PI * 0.75; // -135°
+  const endA = -Math.PI * 0.25;   // -45°
+  const span = Math.PI * 0.5;     // 90° = 整圆 1/4
+  const total = Math.max(1, state.navTotalDis);
+  const remainRatio = Math.max(0, Math.min(1, state.navRemainDis / total));
+  const curA = endA - remainRatio * span;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+
+  // 1. 全程底轨（已行进路段保持低调暗灰蓝）
+  ctx.strokeStyle = '#1e334d';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(CX, CY, R, startA, endA, false);
+  ctx.stroke();
+
+  // 2. 剩余路程高亮弧（从当前车位延伸至右端终点，越接近目的地越短）
+  if (remainRatio > 0.005) {
+    const x1 = CX + Math.cos(curA) * R;
+    const y1 = CY + Math.sin(curA) * R;
+    const x2 = CX + Math.cos(endA) * R;
+    const y2 = CY + Math.sin(endA) * R;
+    const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+    grad.addColorStop(0, '#45df8a');
+    grad.addColorStop(1, '#ffc857');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 6;
+    ctx.shadowColor = 'rgba(69, 223, 138, 0.45)';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(CX, CY, R, curA, endA, false);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // 3. 右端终点微标
+  const ex = CX + Math.cos(endA) * R;
+  const ey = CY + Math.sin(endA) * R;
+  ctx.fillStyle = remainRatio <= 0.02 ? '#45df8a' : '#ffd573';
+  ctx.beginPath();
+  ctx.arc(ex, ey, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 4. 当前车位光点指示器
+  const px = CX + Math.cos(curA) * R;
+  const py = CY + Math.sin(curA) * R;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#45df8a';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawOverspeedEdgeGlowBase(ctx) {
+  // 复刻参考视频 360° 红色霓虹边缘内渐变晕影：中心保持纯净黑底，外围柔和渐浓
+  const CX = 180, CY = 180;
+  const pulse = 0.86 + 0.14 * Math.sin(performance.now() / 280);
+  const grad = ctx.createRadialGradient(CX, CY, 118, CX, CY, 180);
+  grad.addColorStop(0.00, 'rgba(255, 18, 42, 0)');
+  grad.addColorStop(0.42, `rgba(225, 14, 38, ${(0.18 * pulse).toFixed(3)})`);
+  grad.addColorStop(0.76, `rgba(255, 22, 48, ${(0.56 * pulse).toFixed(3)})`);
+  grad.addColorStop(0.93, `rgba(255, 32, 56, ${(0.88 * pulse).toFixed(3)})`);
+  grad.addColorStop(1.00, `rgba(255, 58, 76, ${(0.98 * pulse).toFixed(3)})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 360, 360);
+}
+
+function drawOverspeedEdgeGlowRim(ctx) {
+  // 紧贴 1.85" 物理圆边的亮红霓虹外环，与底层内渐变叠加呈现饱满环绕警戒感
+  const CX = 180, CY = 180;
+  const pulse = 0.84 + 0.16 * Math.sin(performance.now() / 280);
+  ctx.save();
+  const rimGrad = ctx.createRadialGradient(CX, CY, 152, CX, CY, 180);
+  rimGrad.addColorStop(0.0, 'rgba(255, 24, 48, 0)');
+  rimGrad.addColorStop(0.65, `rgba(255, 26, 52, ${(0.34 * pulse).toFixed(3)})`);
+  rimGrad.addColorStop(0.90, `rgba(255, 42, 66, ${(0.78 * pulse).toFixed(3)})`);
+  rimGrad.addColorStop(1.0, `rgba(255, 76, 94, ${(0.95 * pulse).toFixed(3)})`);
+  ctx.fillStyle = rimGrad;
+  ctx.beginPath();
+  ctx.arc(CX, CY, 180, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = `rgba(255, 48, 68, ${(0.92 * pulse).toFixed(3)})`;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(CX, CY, 178, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawReceiverCore(ctx) {
+  const W = 360, H = 360, CX = 180, CY = 180;
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(CX, CY, 180, 0, Math.PI * 2);
+  ctx.clip();
+
+  const spd = effectiveCruiseSpeed();
+  const cruiseOverspeed = state.mode === 'cruise' && state.roadLimit > 0 && spd.kmh > state.roadLimit;
+  const navOverspeed = state.mode === 'navigation' && state.roadLimit > 0 && state.amapSpeedKmh > state.roadLimit;
+  const badge = $('receiverStateBadge');
+
+  if (!state.bleConnected) {
+    ctx.fillStyle = '#04070c';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#1c2d42';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(CX, CY, 178, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ff6473';
+    ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BLE 未连接', CX, CY - 8);
+    ctx.fillStyle = '#8fa4bd';
+    ctx.font = '15px "Microsoft YaHei", sans-serif';
+    ctx.fillText('等待 NaviRelay-185 重连', CX, CY + 26);
+    badge.textContent = 'BLE_OFFLINE';
+    badge.className = 'badge warn';
+    drawSafeCalibrationOverlay(ctx);
+    ctx.restore();
+    return;
+  }
+
+  if (state.mode === 'cruise') {
+    // UI_CRUISE (1.85" 360x360 全圆满屏高德巡航排版，超速采用 360° 红色边缘内渐变)
+    ctx.fillStyle = '#04070c';
+    ctx.fillRect(0, 0, W, H);
+    if (cruiseOverspeed) drawOverspeedEdgeGlowBase(ctx);
+    badge.textContent = cruiseOverspeed ? 'UI_CRUISE · 1.85″ 超速边缘渐变' : 'UI_CRUISE · 1.85″ 全屏高德巡航';
+    badge.className = 'badge ' + (cruiseOverspeed ? 'warn' : 'amber');
+
+    // Edge-hugging subtle 1.85" ring (no wasted margin)
+    if (!cruiseOverspeed) {
+      ctx.strokeStyle = '#1b314c';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(CX, CY, 177.5, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Top clock + cruise tag
+    ctx.fillStyle = '#eaf2fc';
+    ctx.font = 'bold 26px "Segoe UI", Consolas, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText($('phoneClock').textContent, CX, 48);
+    if (cruiseOverspeed) {
+      ctx.fillStyle = 'rgba(255, 36, 62, 0.24)';
+      ctx.beginPath(); ctx.roundRect(96, 54, 168, 20, 10); ctx.fill();
+    }
+    ctx.fillStyle = cruiseOverspeed ? '#ff8b98' : '#8cb6e6';
+    ctx.font = '600 13px "Microsoft YaHei", sans-serif';
+    ctx.fillText(cruiseOverspeed ? '超速提醒 · 请减速' : (spd.source ? `${spd.source}巡航` : '等待高德定位'), CX, 68);
+
+    // Main speed (left-center) + large road speed-limit sign (right equator)
+    const speedCx = state.roadLimit > 0 ? 138 : CX;
+    ctx.fillStyle = cruiseOverspeed ? '#ff4d61' : '#ffffff';
+    ctx.font = 'bold 90px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(spd.kmh >= 0 ? String(Math.round(spd.kmh)) : '--', speedCx, 166);
+    ctx.fillStyle = '#8fa8c4';
+    ctx.font = '600 17px "Segoe UI", sans-serif';
+    ctx.fillText('km/h', speedCx, 192);
+
+    if (state.roadLimit > 0) {
+      ctx.save();
+      if (cruiseOverspeed) {
+        ctx.shadowColor = 'rgba(255, 40, 68, 0.85)';
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(282, 138, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = cruiseOverspeed ? '#ff2442' : '#e53935';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#111827';
+      ctx.font = `bold ${state.roadLimit >= 100 ? 22 : 28}px Arial, sans-serif`;
+      ctx.fillText(String(state.roadLimit), 282, 148);
+    }
+
+    // Full-chord horizontal divider
+    ctx.strokeStyle = cruiseOverspeed ? 'rgba(255, 82, 104, 0.42)' : '#213650';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(38, 206); ctx.lineTo(322, 206); ctx.stroke();
+
+    // Large Traffic Light block (full width below equator)
+    const l = lampMeta();
+    if (l.sec > 0) {
+      const dirRgb = l.text === '红灯' ? [255, 120, 124] : (l.text === '绿灯' ? [86, 220, 160] : [246, 198, 90]);
+      const dirIcon = getOfficialTurnCanvas(pilotDirTurnCode(state.pilotDir), dirRgb);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (dirIcon) ctx.drawImage(dirIcon, 78, 225, 36, 36);
+      ctx.fillStyle = l.color;
+      ctx.beginPath(); ctx.arc(146, 243, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = l.color;
+      ctx.font = 'bold 46px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${l.sec}s`, 178, 260);
+    } else {
+      ctx.fillStyle = '#6f859e';
+      ctx.font = 'bold 34px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('--', CX, 256);
+    }
+
+    // Bottom arc: AMap facility alert or connection state (strictly inside SAFE_R=170)
+    const alert = effectiveAlert();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = alert ? '#fde68a' : '#56dca0';
+    ctx.font = '600 13.5px "Microsoft YaHei", sans-serif';
+    const bottomText = alert ? alert.replace('（', ' ').replace('）', '') : '已连接 · 高德巡航';
+    ctx.fillText(bottomText, CX, 316, 174);
+    if (cruiseOverspeed) drawOverspeedEdgeGlowRim(ctx);
+  } else if (state.mode === 'navigation' || state.mode === 'simulation') {
+    // UI_NAV (1:1 真机 1.85" 360x360 全圆满屏三栏大字 + 6车道官方复合图标 + 超速边缘渐变)
+    ctx.fillStyle = '#04070c';
+    ctx.fillRect(0, 0, W, H);
+    if (navOverspeed) drawOverspeedEdgeGlowBase(ctx);
+    badge.textContent = navOverspeed ? 'UI_NAV · 1.85″ 超速边缘渐变' : 'UI_NAV · 1.85″ 全屏高德车道 + FFE2';
+    badge.className = 'badge ' + (navOverspeed ? 'warn' : 'ok');
+
+    // Edge-hugging 1.85" border ring
+    if (!navOverspeed) {
+      ctx.strokeStyle = '#1b2e47';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(CX, CY, 177.5, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // 0. Top 1/4-circle remaining route distance progress arc (-135° to -45°, 90°)
+    drawTopQuarterProgressArc(ctx);
+
+    // 1. Top current road name (FFE2 Area 1, tucked cleanly beneath the 1/4 progress arc)
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#b9d1ea';
+    ctx.font = '600 15.5px "Microsoft YaHei", sans-serif';
+    ctx.fillText(state.navRoad, CX, 46, 156);
+
+    // 2. Upper-middle 3-column HUD row (y=54..134)
+    // Left: remaining distance + ETA (matches ui_round.cpp drawTrip, safely inside R=170)
+    ctx.fillStyle = '#92abc7';
+    ctx.font = '600 13px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`剩余 ${(state.navRemainDis / 1000).toFixed(1)}公里`, 88, 92, 86);
+    const etaDate = new Date(Date.now() + state.navRemainSec * 1000);
+    ctx.fillText(`预计 ${etaDate.toTimeString().slice(0, 5)}`, 88, 113, 86);
+
+    // Center: Full 78x78 official AMap turn icon (matches ui_round.cpp ICON_SZ)
+    const turnCanvas = getOfficialTurnCanvas(state.navAct, [255, 200, 87]);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (turnCanvas) {
+      ctx.drawImage(turnCanvas, 141, 54, 78, 78);
+    }
+
+    // Right: Traffic light lamp + direction icon + seconds (matches ui_round.cpp drawLight)
+    const l = lampMeta();
+    if (l.sec > 0) {
+      const dirRgb = l.text === '红灯' ? [255, 120, 124] : (l.text === '绿灯' ? [86, 220, 160] : [246, 198, 90]);
+      ctx.fillStyle = l.color;
+      ctx.beginPath(); ctx.arc(262, 82, 13, 0, Math.PI * 2); ctx.fill();
+      const dirSmall = getOfficialTurnCanvas(pilotDirTurnCode(state.pilotDir), dirRgb);
+      if (dirSmall) ctx.drawImage(dirSmall, 279, 71, 22, 22);
+      ctx.fillStyle = l.color;
+      ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${l.sec}s`, 274, 121);
+    }
+
+    // 3. Center-equator oversized next maneuver distance (54px amber, matches ui_round.cpp DIST_Y)
+    const distNum = state.navSegDis >= 1000 ? (state.navSegDis / 1000).toFixed(1) : String(state.navSegDis);
+    const distUnit = state.navSegDis >= 1000 ? '公里' : '米';
+    ctx.font = 'bold 54px "Segoe UI", Arial, sans-serif';
+    const numW = ctx.measureText(distNum).width;
+    ctx.font = '600 22px "Microsoft YaHei", sans-serif';
+    const unitW = ctx.measureText(distUnit).width;
+    const distStartX = (state.roadLimit > 0 && state.mode === 'navigation' ? 168 : CX) - (numW + 6 + unitW) / 2;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffc857';
+    ctx.font = 'bold 54px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(distNum, distStartX, 184);
+    ctx.fillStyle = '#9bb3cc';
+    ctx.font = '600 22px "Microsoft YaHei", sans-serif';
+    ctx.fillText(distUnit, distStartX + numW + 6, 182);
+
+    // Right-edge equator speed limit road plate (cx=309, cy=178, r=27, zero clipping)
+    if (state.mode === 'navigation' && state.roadLimit > 0) {
+      ctx.save();
+      if (navOverspeed) {
+        ctx.shadowColor = 'rgba(255, 40, 68, 0.85)';
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(309, 178, 27, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = navOverspeed ? '#ff2442' : '#e53935';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#111827';
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${state.roadLimit >= 100 ? 19 : 25}px Arial, sans-serif`;
+      ctx.fillText(String(state.roadLimit), 309, 187);
+    }
+
+    // 4. Next road name (FFE2 Area 2, full-width clear blue-white)
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e8f3ff';
+    ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
+    ctx.fillText(state.navNextRoad, CX, 214, 240);
+
+    // 5. Full-chord Official AMap multi-lane HUD strip (6 lanes: 274px wide at y=226..280, max corner r=169.6px < SAFE_R=170)
+    const count = state.lanes.length;
+    const cellW = count >= 6 ? 42 : 48;
+    const gap = 2;
+    const padX = 6;
+    const stripW = count * cellW + (count - 1) * gap + padX * 2;
+    const stripX = CX - stripW / 2;
+    const stripY = 226;
+    const stripH = 54;
+
+    const pillGrad = ctx.createLinearGradient(0, stripY, 0, stripY + stripH);
+    pillGrad.addColorStop(0, '#102036');
+    pillGrad.addColorStop(1, '#091321');
+    ctx.fillStyle = pillGrad;
+    ctx.strokeStyle = '#243c5c';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.roundRect(stripX, stripY, stripW, stripH, 13);
+    ctx.fill();
+    ctx.stroke();
+
+    const firstCellX = stripX + padX;
+    const iconSz = count >= 6 ? 40 : 44;
+    state.lanes.forEach((code, i) => {
+      const cxCell = firstCellX + i * (cellW + gap);
+      const rec = state.laneOpt[i] === 1;
+      const recDir = state.laneRecDir[i] || 0;
+
+      if (i > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(130, 162, 198, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(cxCell - gap / 2, stripY + 9);
+        ctx.lineTo(cxCell - gap / 2, stripY + stripH - 9);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (rec) {
+        const g = ctx.createRadialGradient(
+          cxCell + cellW / 2, stripY + stripH / 2 - 2, 2,
+          cxCell + cellW / 2, stripY + stripH / 2 - 2, cellW * 0.56
+        );
+        g.addColorStop(0, 'rgba(69, 223, 138, 0.22)');
+        g.addColorStop(1, 'rgba(69, 223, 138, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cxCell, stripY + 2, cellW, stripH - 4);
+      }
+
+      const laneCanvas = getOfficialLaneCanvas(code, rec ? 1 : 0, recDir);
+      if (laneCanvas) {
+        const ix = cxCell + (cellW - iconSz) / 2;
+        const iy = stripY + (stripH - iconSz) / 2 - 2;
+        ctx.drawImage(laneCanvas, ix, iy, iconSz, iconSz);
+      }
+
+      if (rec) {
+        ctx.fillStyle = '#45df8a';
+        ctx.beginPath();
+        ctx.roundRect(cxCell + cellW / 2 - 9, stripY + stripH - 5, 18, 2.8, 2);
+        ctx.fill();
+      }
+    });
+
+    // 6. Bottom centered oversized live speed (40px, matches ui_round.cpp SPEED_Y=282)
+    const spdStr = String(Math.round(state.amapSpeedKmh));
+    ctx.font = 'bold 40px "Segoe UI", Arial, sans-serif';
+    const sw = ctx.measureText(spdStr).width;
+    ctx.font = '600 15px "Segoe UI", sans-serif';
+    const uw = ctx.measureText('km/h').width;
+    const sx = CX - (sw + 6 + uw) / 2;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = navOverspeed ? '#ff4d61' : '#f3f7fb';
+    ctx.font = 'bold 40px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(spdStr, sx, 326);
+    ctx.fillStyle = navOverspeed ? '#ff99a4' : '#8fa6bf';
+    ctx.font = '600 15px "Segoe UI", sans-serif';
+    ctx.fillText('km/h', sx + sw + 6, 324);
+
+    if (navOverspeed) drawOverspeedEdgeGlowRim(ctx);
+  } else {
+    // UI_STANDBY (1.85" 360x360 全屏满圆待机表盘)
+    ctx.fillStyle = '#04070c';
+    ctx.fillRect(0, 0, W, H);
+    badge.textContent = 'UI_STANDBY · 1.85″ 全屏待机';
+    badge.className = 'badge';
+    ctx.strokeStyle = '#1f3654';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(CX, CY, 177.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#7bb4f7';
+    ctx.font = 'bold 20px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Navigation', CX, 62);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 74px "Segoe UI", sans-serif';
+    ctx.fillText($('phoneClock').textContent, CX, 158);
+    ctx.fillStyle = '#4be086';
+    ctx.font = '600 18px "Microsoft YaHei", sans-serif';
+    ctx.fillText('已连接', CX, 194);
+    ctx.fillStyle = '#8aa1bb';
+    ctx.font = '14px "Microsoft YaHei", sans-serif';
+    ctx.fillText('请开启高德导航或高德巡航', CX, 220);
+    drawRoundLampPill(ctx, CX, 266);
+    ctx.fillStyle = '#6c849f';
+    ctx.font = '12.5px Consolas, monospace';
+    ctx.fillText('1.85" 360×360', CX, 322);
+  }
+
+  drawSafeCalibrationOverlay(ctx);
+  ctx.restore();
+}
+
+function drawReceiver() {
+  drawReceiverCore($('receiverCanvas').getContext('2d'));
+  if (state.fullscreenOpen) {
+    const fctx = $('fsCanvas').getContext('2d');
+    fctx.save();
+    fctx.scale(2, 2);
+    drawReceiverCore(fctx);
+    fctx.restore();
+  }
+}
+
+function drawRoundLampPill(ctx, cx, cy) {
+  const l = lampMeta();
+  if (l.sec <= 0) return;
+  ctx.fillStyle = '#0f2035';
+  ctx.strokeStyle = l.color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cx - 82, cy - 22, 164, 44, 22);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = l.color;
+  ctx.beginPath(); ctx.arc(cx - 56, cy, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f1f5f9';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${DIR_LABELS[state.pilotDir]} ${l.text}`, cx - 38, cy + 5);
+  ctx.fillStyle = l.color;
+  ctx.font = 'bold 20px "Segoe UI", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(l.sec + 's', cx + 68, cy + 7);
+  ctx.textAlign = 'center';
+}
+
+// ---------- User Interactions ----------
+function switchTab(idx) {
+  state.activeTab = idx;
+  if (idx !== 0) state.destOpen = false;
+  renderPhoneUI();
+}
+window.switchTab = switchTab;
+
+function setProfile(p) {
+  state.routeProfile = p;
+  pushLog(`SdkRelay.setRouteProfile("${p}") -> carType=${p === 'drive' ? '0' : '11'}`);
+  renderPhoneUI();
+}
+window.setProfile = setProfile;
+
+function startCruise() {
+  state.mode = 'cruise';
+  state.activeTab = 0;
+  state.destOpen = false;
+  state.following = true;
+  state.panX = 0; state.panY = 0;
+  pushLog('SdkRelay.startCruise() -> setCruiseDetectedMode(3), startAimlessMode(3)');
+  pushLog(`onLocationChange(GPS, GCJ-02, speed=${state.amapSpeedKmh.toFixed(1)} km/h, acc=8m)`);
+  if (state.roadLimit > 0) pushLog(`onUpdateNaviSpeedLimitSection(${state.roadLimit}) -> 5s 租约`);
+  const f = FACILITY_MAP[state.facility];
+  if (f) pushLog(`${f.camera ? 'onUpdateAimlessModeElecCameraInfo' : 'onUpdateTrafficFacility'}(type=${f.type}, dist=${f.dist}m, lim=${f.lim}) [不写 cr_lim]`);
+  if (state.jamOn) pushLog('updateAimlessModeCongestionInfo(环莞快速路, 1200m, 310s)');
+  renderPhoneUI();
+}
+window.startCruise = startCruise;
+
+function startNavigation(sim) {
+  if (!state.selectedPlace) {
+    state.selectedPlace = { name: '厚街万达广场', address: '东莞市厚街镇康乐北路 6 号' };
+  }
+  state.mode = sim ? 'simulation' : 'navigation';
+  state.activeTab = 0;
+  state.destOpen = false;
+  state.following = true;
+  state.panX = 0; state.panY = 0;
+  pushLog(`SdkRelay.startTo("${state.selectedPlace.name}", sim=${sim}, profile=${state.routeProfile})`);
+  pushLog('showLaneInfo(6 lanes, wire=[0,1,2,3,4,5], rec=[1,0,1,0,1,0]) + FFE2 路名同步');
+  renderPhoneUI();
+}
+window.startNavigation = startNavigation;
+
+function stopSession() {
+  const prev = state.mode;
+  state.mode = 'idle';
+  state.following = true;
+  state.panX = 0; state.panY = 0;
+  pushLog(`SdkRelay.stop("user_end") from ${prev} -> 清理高德巡航/导航缓存`);
+  renderPhoneUI();
+}
+window.stopSession = stopSession;
+
+function panPreview() {
+  state.following = false;
+  state.panX = -38;
+  state.panY = 42;
+  state.returnCountdown = 5;
+  pushLog('RoadFollow: manual pan/overview -> 5s 后自动回归跟随');
+  renderPhoneUI();
+}
+window.panPreview = panPreview;
+
+function resumeFollow() {
+  state.following = true;
+  state.panX = 0;
+  state.panY = 0;
+  state.returnCountdown = 0;
+  pushLog('RoadFollow: event=centered target=vehicle');
+  renderPhoneUI();
+}
+window.resumeFollow = resumeFollow;
+
+function applyScenario(key) {
+  if (key === 'cruise_normal') {
+    state.amapSpeedKmh = 54.2;
+    state.amapSpeedFresh = true;
+    state.roadLimit = 60;
+    state.facility = 'cam_speed';
+    state.jamOn = true;
+    syncControls();
+    startCruise();
+  } else if (key === 'cruise_overspeed') {
+    state.amapSpeedKmh = 74.0;
+    state.amapSpeedFresh = true;
+    state.roadLimit = 60;
+    state.facility = 'cam_speed';
+    state.jamOn = false;
+    syncControls();
+    startCruise();
+    pushLog('巡航超速检测：74.0 km/h > cr_lim 60（触发 360° 边缘渐变红光告警）');
+  } else if (key === 'nav_overspeed') {
+    state.routeProfile = 'motor_avoid_highway';
+    state.selectedPlace = { name: '厚街万达广场', address: '东莞市厚街镇康乐北路 6 号' };
+    state.amapSpeedKmh = 74.0;
+    state.roadLimit = 60;
+    syncControls();
+    startNavigation(false);
+    pushLog('导航超速检测：74.0 km/h > spd_limit 60（触发 360° 边缘渐变红光告警）');
+  } else if (key === 'cruise_gnss_fallback') {
+    state.amapSpeedFresh = false;
+    state.gnssSpeedKmh = 49.6;
+    state.roadLimit = 60;
+    state.facility = 'curve';
+    state.jamOn = false;
+    syncControls();
+    startCruise();
+    pushLog('高德测速 3s 租约到期 -> publishLiveCruise 自动切换系统 GNSS (49.6 km/h)');
+  } else if (key === 'cam_isolation') {
+    state.amapSpeedKmh = 52.0;
+    state.amapSpeedFresh = true;
+    state.roadLimit = -1;
+    state.facility = 'cam_red';
+    state.jamOn = false;
+    syncControls();
+    startCruise();
+    pushLog('安全边界实测：前方闯红灯眼限速 50 仅在提醒栏展示，BLE 帧不含 cr_lim');
+  } else if (key === 'nav_motor') {
+    state.routeProfile = 'motor_avoid_highway';
+    state.selectedPlace = { name: '厚街万达广场', address: '东莞市厚街镇康乐北路 6 号' };
+    state.amapSpeedKmh = 56.0;
+    state.roadLimit = 60;
+    syncControls();
+    startNavigation(false);
+  } else if (key === 'idle') {
+    stopSession();
+  }
+}
+window.applyScenario = applyScenario;
+
+function syncControls() {
+  $('speedSlider').value = String(state.amapSpeedKmh);
+  $('speedLbl').textContent = state.amapSpeedKmh.toFixed(1);
+  $('limitSelect').value = String(state.roadLimit);
+  $('facilitySelect').value = state.facility;
+  $('jamSelect').value = state.jamOn ? 'on' : 'off';
+}
+
+// Event wiring
+document.querySelectorAll('#phoneTabs button').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(Number(btn.dataset.tab)));
+});
+$('destToggleBtn').addEventListener('click', () => {
+  if (state.mode === 'navigation' || state.mode === 'simulation') return;
+  state.destOpen = !state.destOpen;
+  renderPhoneUI();
+});
+$('destInput').addEventListener('click', () => {
+  if (state.mode === 'navigation' || state.mode === 'simulation') return;
+  state.destOpen = true;
+  renderPhoneUI();
+});
+document.querySelectorAll('.dest-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const raw = btn.dataset.place;
+    if (!raw) {
+      state.selectedPlace = null;
+    } else {
+      const [name, address] = raw.split('|');
+      state.selectedPlace = { name, address };
+      pushLog(`选择目的地：${name}（当前模式=${state.mode}）`);
+    }
+    state.destOpen = false;
+    renderPhoneUI();
+  });
+});
+document.querySelectorAll('#pilotDirRow button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.pilotDir = Number(btn.dataset.dir);
+    $('pilotDirText').textContent = DIR_LABELS[state.pilotDir];
+    document.querySelectorAll('#pilotDirRow button').forEach(b => b.classList.toggle('sel', b === btn));
+    renderPhoneUI();
+  });
+});
+document.querySelectorAll('#pilotLampRow button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const s = Number(btn.dataset.lamp);
+    state.lampStatus = s;
+    state.lampSec = s === 2 ? 18 : s === 4 ? 26 : s === 8 ? 3 : 0;
+    document.querySelectorAll('#pilotLampRow button').forEach(b => b.classList.toggle('sel', b === btn));
+    renderPhoneUI();
+  });
+});
+$('toggleBleBtn').addEventListener('click', () => {
+  state.bleConnected = !state.bleConnected;
+  pushLog(state.bleConnected ? 'BleClient: connected MTU=517 (FFE1+FFE2 ready)' : 'BleClient: disconnected');
+  renderPhoneUI();
+});
+
+$('scCruiseNormal').addEventListener('click', () => applyScenario('cruise_normal'));
+$('scCruiseOverspeed').addEventListener('click', () => applyScenario('cruise_overspeed'));
+$('scNavOverspeed').addEventListener('click', () => applyScenario('nav_overspeed'));
+$('scCruiseGnss').addEventListener('click', () => applyScenario('cruise_gnss_fallback'));
+$('scCamIsolation').addEventListener('click', () => applyScenario('cam_isolation'));
+$('scNavMotor').addEventListener('click', () => applyScenario('nav_motor'));
+$('scIdle').addEventListener('click', () => applyScenario('idle'));
+
+$('speedSlider').addEventListener('input', e => {
+  state.amapSpeedKmh = Number(e.target.value);
+  state.amapSpeedFresh = true;
+  $('speedLbl').textContent = state.amapSpeedKmh.toFixed(1);
+  if (state.mode === 'cruise') {
+    pushLog(`onLocationChange(GPS, speed=${state.amapSpeedKmh.toFixed(1)} km/h) -> cr_spd=${Math.round(state.amapSpeedKmh * 10)}`);
+  }
+  renderPhoneUI();
+});
+$('limitSelect').addEventListener('change', e => {
+  state.roadLimit = Number(e.target.value);
+  pushLog(`onUpdateNaviSpeedLimitSection(${state.roadLimit > 0 ? state.roadLimit : 0})`);
+  renderPhoneUI();
+});
+$('facilitySelect').addEventListener('change', e => {
+  state.facility = e.target.value;
+  const f = FACILITY_MAP[state.facility];
+  pushLog(f ? `高德设施更新：${f.text}（不写入 cr_lim）` : '高德巡航设施提醒已清空');
+  renderPhoneUI();
+});
+$('jamSelect').addEventListener('change', e => {
+  state.jamOn = e.target.value === 'on';
+  pushLog(state.jamOn ? 'updateAimlessModeCongestionInfo(环莞快速路, 1200m)' : '高德巡航拥堵提醒已清空');
+  renderPhoneUI();
+});
+$('remainSlider').addEventListener('input', e => {
+  const km = Number(e.target.value);
+  state.navRemainDis = Math.round(km * 1000);
+  state.navRemainSec = Math.round(km * 112);
+  $('remainLbl').textContent = km.toFixed(1);
+  if (state.mode !== 'navigation' && state.mode !== 'simulation') {
+    startNavigation(false);
+  } else {
+    renderPhoneUI();
+  }
+});
+$('lanePresetSelect').addEventListener('change', e => {
+  const p = LANE_PRESETS[e.target.value] || LANE_PRESETS.mixed6;
+  state.navAct = p.act;
+  state.lanes = p.lanes.slice();
+  state.laneOpt = p.laneOpt.slice();
+  state.laneRecDir = p.laneRecDir.slice();
+  if (state.mode !== 'navigation' && state.mode !== 'simulation') {
+    startNavigation(false);
+  } else {
+    pushLog(`切换导航车道预设：arrow=[${state.lanes.join(',')}] opt=[${state.laneOpt.join(',')}] rec=[${state.laneRecDir.join(',')}]`);
+    renderPhoneUI();
+  }
+});
+
+function toggleSafeRing() {
+  state.showSafeRing = !state.showSafeRing;
+  $('toggleSafeRingBtn').classList.toggle('on', state.showSafeRing);
+  $('fsSafeBtn').style.borderColor = state.showSafeRing ? '#45df8a' : '';
+}
+window.toggleSafeRing = toggleSafeRing;
+
+const REMAIN_PRESETS = [9.6, 4.8, 1.8, 0.4];
+let remainPresetIdx = 1;
+function cycleRemainDemo() {
+  remainPresetIdx = (remainPresetIdx + 1) % REMAIN_PRESETS.length;
+  const km = REMAIN_PRESETS[remainPresetIdx];
+  state.navRemainDis = Math.round(km * 1000);
+  state.navRemainSec = Math.round(km * 112);
+  $('remainSlider').value = String(km);
+  $('remainLbl').textContent = km.toFixed(1);
+  if (state.mode !== 'navigation' && state.mode !== 'simulation') startNavigation(false);
+  else renderPhoneUI();
+}
+window.cycleRemainDemo = cycleRemainDemo;
+
+function setFullscreen(open) {
+  state.fullscreenOpen = open;
+  $('fsOverlay').classList.toggle('open', open);
+}
+$('openFsBtn').addEventListener('click', () => setFullscreen(true));
+$('closeFsBtn').addEventListener('click', () => setFullscreen(false));
+$('toggleSafeRingBtn').addEventListener('click', toggleSafeRing);
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.fullscreenOpen) setFullscreen(false);
+});
+
+// Map drag to demonstrate RoadFollow 5s return & 跟随 button
+const mapEl = $('mapCanvas');
+mapEl.addEventListener('pointerdown', e => {
+  state.dragging = true;
+  state.dragLastX = e.clientX;
+  state.dragLastY = e.clientY;
+  mapEl.setPointerCapture(e.pointerId);
+});
+mapEl.addEventListener('pointermove', e => {
+  if (!state.dragging) return;
+  const dx = e.clientX - state.dragLastX;
+  const dy = e.clientY - state.dragLastY;
+  state.dragLastX = e.clientX;
+  state.dragLastY = e.clientY;
+  state.panX = Math.max(-110, Math.min(110, state.panX + dx));
+  state.panY = Math.max(-110, Math.min(110, state.panY + dy));
+  if (state.following && (Math.abs(state.panX) > 4 || Math.abs(state.panY) > 4)) {
+    state.following = false;
+    state.returnCountdown = 5;
+    renderPhoneUI();
+  }
+});
+mapEl.addEventListener('pointerup', () => {
+  if (!state.dragging) return;
+  state.dragging = false;
+  if (!state.following) {
+    state.returnCountdown = 5;
+    renderPhoneUI();
+  }
+});
+
+function setPhoneLocked(locked) {
+  state.phoneLocked = locked;
+  $('phoneLockOverlay').classList.toggle('locked', locked);
+  $('lockPhoneBtn').classList.toggle('locked', locked);
+  $('lockPhoneBtn').textContent = locked ? '🔓 解锁手机' : '🔒 模拟锁屏';
+  const l = lampMeta();
+  $('lockNotifTitle').textContent = state.bleConnected
+    ? (state.mode === 'idle' ? '蓝牙长时任务运行中' : '定位和蓝牙长时任务运行中')
+    : '等待 ESP32 连接以激活锁屏保活';
+  $('lockNotifBody').textContent = l.sec > 0
+    ? `当前路口 ${DIR_LABELS[state.pilotDir]} ${l.text} ${l.sec}s · 锁屏后台每 800ms 持续向 1.85″ 圆屏同步（持久文件授权已激活）。`
+    : '共享灯态持久授权已激活，锁屏后台持续监听新路口灯态并实时推送至 1.85″ 圆屏。';
+  if (locked) {
+    pushLog('EntryAbility.onBackground() -> 锁屏：pilotFile.nudge() + 抢鲜推帧 + 蓝牙/定位长时任务保活中');
+  } else {
+    pushLog('EntryAbility.onForeground() -> 解锁亮屏：nudge() 零延迟刷新手机与圆屏红绿灯');
+  }
+}
+$('lockPhoneBtn').addEventListener('click', () => setPhoneLocked(!state.phoneLocked));
+$('unlockPhoneBtn').addEventListener('click', () => setPhoneLocked(false));
+
+// 1 Hz ticker: clock, traffic light countdown, 5s map follow return
+setInterval(() => {
+  const now = new Date();
+  const hhmm = now.toTimeString().slice(0, 5);
+  $('phoneClock').textContent = hhmm;
+  $('lockClock').textContent = hhmm;
+  if (state.lampStatus > 0 && state.lampSec > 0) {
+    state.lampSec--;
+    if (state.lampSec <= 0) {
+      if (state.lampStatus === 4) { state.lampStatus = 8; state.lampSec = 3; }
+      else if (state.lampStatus === 8) { state.lampStatus = 2; state.lampSec = 18; }
+      else { state.lampStatus = 4; state.lampSec = 26; }
+    }
+    if (state.phoneLocked) {
+      const l = lampMeta();
+      $('lockNotifBody').textContent = l.sec > 0
+        ? `当前路口 ${DIR_LABELS[state.pilotDir]} ${l.text} ${l.sec}s · 锁屏后台每 800ms 持续向 1.85″ 圆屏同步（持久文件授权已激活）。`
+        : '共享灯态持久授权已激活，锁屏后台持续监听新路口灯态并实时推送至 1.85″ 圆屏。';
+    }
+    renderPhoneUI();
+  }
+  if (!state.following && !state.dragging && state.returnCountdown > 0) {
+    state.returnCountdown--;
+    if (state.returnCountdown === 0) resumeFollow();
+    else renderPhoneUI();
+  }
+}, 1000);
+
+// Smooth animation loop for map movement + receiver redraw
+function frame() {
+  if (state.mode !== 'idle') {
+    const spd = state.mode === 'cruise' ? effectiveCruiseSpeed().kmh : state.amapSpeedKmh;
+    state.vehicleT += Math.max(0.2, (spd || 0) * 0.028);
+  }
+  drawMap();
+  drawReceiver();
+  requestAnimationFrame(frame);
+}
+
+// Initialize with live AMap Cruise mode so merged experience is visible immediately
+pushLog('Navigation HarmonyOS 1.3.18 初始化完成 · 5 栏导航 + 锁屏红绿灯保活已就绪');
+syncControls();
+renderPhoneUI();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

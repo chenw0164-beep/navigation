@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>码表页 指针真实感预览</title>
+<style>
+  html, body { margin:0; padding:0; background:transparent; color:#cdd8e6;
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  body { display:flex; gap:18px; align-items:flex-start; padding:8px 4px; }
+  #screen { width:480px; height:480px; border-radius:50%; overflow:hidden;
+    background:#0B1B45; box-shadow:0 0 0 2px #1d2e40, 0 6px 24px rgba(0,0,0,.55); }
+  canvas { display:block; }
+  .panel { width:200px; font-size:13px; line-height:1.7; }
+  input[type=range]{ width:100%; }
+  .val{ color:#ffc857; font-weight:700; font-size:15px; }
+  .hint{ color:#7b8ba0; font-size:11.5px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div id="screen"><canvas id="cv" width="480" height="480"></canvas></div>
+<div class="panel">
+  <div>车速 <span class="val" id="spdTxt">88</span> km/h</div>
+  <input id="spd" type="range" min="0" max="180" value="88">
+  <div class="hint" style="margin-top:14px">
+    指针改成：从表心转出 · 由粗到细<br>
+    带配重尾巴 · 中心小轴帽<br>
+    大字车速移到下方缺口处（指针扫不到）
+  </div>
+</div>
+<script>
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const CX=240, CY=240, VMAX=180, A0=135, SWEEP=270, RED_FROM=140;
+const BAND_R=212, BAND_W=29, TICK_OUT=197, TICK_IN_MJ=168, TICK_IN_MD=179, TICK_IN_MN=185, LABEL_R=147;
+const NUM_CY=330;
+const rad = d => d*Math.PI/180;
+const angOf = v => rad(A0 + Math.min(v,VMAX)/VMAX*SWEEP);
+
+const C={bg:'#0B1B45',band:'#3C55A4',red:'#E8394B',tick:'#9FB6E8',tickHi:'#FFFFFF',
+         label:'#DCE7FA',labelR:'#FF8A96',sub:'#8FA6CC'};
+
+function dial(){
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,480,480);
+  // 刻度带
+  for(let v=0;v<VMAX;v+=2){
+    const a0=angOf(v), a1=angOf(v+2)+0.004;
+    ctx.beginPath();
+    ctx.arc(CX,CY,BAND_R,a0,a1,false);
+    ctx.strokeStyle = v>=RED_FROM ? C.red : C.band;
+    ctx.lineWidth = BAND_W; ctx.stroke();
+  }
+  // 刻度线
+  for(let v=0;v<=VMAX;v+=2){
+    const major=v%20===0, mid=v%10===0;
+    const rIn = major?TICK_IN_MJ:(mid?TICK_IN_MD:TICK_IN_MN);
+    const a=angOf(v);
+    ctx.beginPath();
+    ctx.moveTo(CX+Math.cos(a)*rIn, CY+Math.sin(a)*rIn);
+    ctx.lineTo(CX+Math.cos(a)*TICK_OUT, CY+Math.sin(a)*TICK_OUT);
+    ctx.strokeStyle = v>=RED_FROM?'#FF7C88':(major?C.tickHi:C.tick);
+    ctx.lineWidth = major?4:(mid?2.6:1.8);
+    ctx.lineCap='butt'; ctx.stroke();
+  }
+  // 数字
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='600 26px "Segoe UI","Microsoft YaHei",sans-serif';
+  for(let v=0;v<=VMAX;v+=20){
+    const a=angOf(v);
+    ctx.fillStyle = v>=RED_FROM?C.labelR:C.label;
+    ctx.fillText(v, CX+Math.cos(a)*LABEL_R, CY+Math.sin(a)*LABEL_R);
+  }
+}
+
+// 真实感指针: 从表心转出, 由粗到细, 带配重尾和轴帽
+function needle(v){
+  const a=angOf(v), ca=Math.cos(a), sa=Math.sin(a);
+  const nx=-sa, ny=ca;                 // 法线
+  const tail=-40, base=18, tip=176;
+  const wTail=7, wBase=11, wTip=1.6;
+
+  ctx.save();
+  // 阴影
+  ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=10; ctx.shadowOffsetX=2; ctx.shadowOffsetY=3;
+
+  // 尾巴(配重)
+  ctx.beginPath();
+  ctx.moveTo(CX+ca*tail+nx*wTail, CY+sa*tail+ny*wTail);
+  ctx.lineTo(CX+ca*tail-nx*wTail, CY+sa*tail-ny*wTail);
+  ctx.lineTo(CX+ca*base-nx*wBase, CY+sa*base-ny*wBase);
+  ctx.lineTo(CX+ca*base+nx*wBase, CY+sa*base+ny*wBase);
+  ctx.closePath();
+  ctx.fillStyle='#2C3B66'; ctx.fill();
+
+  // 指针主体: 橙->红渐变, 由粗到细
+  const g=ctx.createLinearGradient(CX+ca*base, CY+sa*base, CX+ca*tip, CY+sa*tip);
+  g.addColorStop(0,'#FF8A1E'); g.addColorStop(0.65,'#FF4422'); g.addColorStop(1,'#FF2D2D');
+  ctx.beginPath();
+  ctx.moveTo(CX+ca*base+nx*wBase, CY+sa*base+ny*wBase);
+  ctx.lineTo(CX+ca*tip+nx*wTip,  CY+sa*tip+ny*wTip);
+  ctx.lineTo(CX+ca*tip-nx*wTip,  CY+sa*tip-ny*wTip);
+  ctx.lineTo(CX+ca*base-nx*wBase, CY+sa*base-ny*wBase);
+  ctx.closePath();
+  ctx.fillStyle=g; ctx.fill();
+  ctx.restore();
+
+  // 轴帽
+  ctx.beginPath(); ctx.arc(CX,CY,16,0,Math.PI*2);
+  ctx.fillStyle='#152449'; ctx.fill();
+  ctx.lineWidth=2; ctx.strokeStyle='#3C55A4'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(CX,CY,5.5,0,Math.PI*2);
+  ctx.fillStyle='#FF8A1E'; ctx.fill();
+}
+
+function number(v){
+  ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle='#FFFFFF';
+  ctx.font='700 96px "Segoe UI","Microsoft YaHei",sans-serif';
+  ctx.fillText(String(Math.round(v)), CX, NUM_CY+34);
+  ctx.fillStyle=C.sub;
+  ctx.font='400 26px "Segoe UI","Microsoft YaHei",sans-serif';
+  ctx.fillText('km/h', CX, NUM_CY+72);
+}
+
+let speed=88;
+function render(){ dial(); needle(speed); number(speed); }
+const spdEl=document.getElementById('spd'), spdTxt=document.getElementById('spdTxt');
+spdEl.addEventListener('input',()=>{ speed=+spdEl.value; spdTxt.textContent=speed; render(); });
+render();
+</script>
+</body>
+</html>

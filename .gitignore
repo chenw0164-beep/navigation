@@ -1,0 +1,61 @@
+# Environment, IDE, and OS caches
+.venv/
+.playwright-cli/
+.idea/
+harmony/.idea/
+harmony/.hvigor/
+.DS_Store
+Thumbs.db
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Large release archives, backups, historical imports, and research dumps
+/release/
+/backups/
+/archives/
+/research/
+/output/
+/migration-20261129/
+
+# HarmonyOS & Node / ohpm dependencies and build outputs
+**/oh_modules/
+harmony/entry/build/
+harmony/entry/.preview/
+harmony/build/
+
+# Android / Gradle build outputs and machine-local config
+app/.gradle/
+app/.kotlin/
+app/build/
+app/app/build/
+app/local.properties
+
+# ESP32 / Arduino firmware build directories & logs
+amapnavi175/build/
+amapnavi175/build-work/
+amapnavi175/build-output/
+amapnavi185/build/
+amapnavi185/build-*/
+amapnavi18/build/
+amapnavi21/build/
+**/monitor.log
+**/*.bak_*
+
+# TrafficPilot Bridge generated builds, APKs, build reports, and inspection dumps
+traffic-pilot-bridge/build/
+traffic-pilot-bridge/dist/
+traffic-pilot-bridge/inspection/
+traffic-pilot-bridge/*report*.json
+
+# Tools scratch builds & obsolete local migration script
+tools/build/
+tools/migrate_workspace.ps1
+
+# Signing keys and machine-local HarmonyOS signing profiles (never commit)
+*.p12
+*.p7b
+*.cer
+*.jks
+*.keystore
+harmony/build-profile.json5

@@ -1,0 +1,13 @@
+{
+  "modelVersion": "6.26.9",
+  "name": "navigation_harmony",
+  "version": "1.0.0",
+  "description": "Navigation 鸿蒙原生导航投屏",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {},
+  "devDependencies": {
+    "@ohos/hypium": "1.0.21"
+  }
+}

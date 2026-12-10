@@ -1,0 +1,5 @@
+{
+  "summary": "两个 APK 与 1.85 接收端固件已生成；51 项真实 JSON/策略主机测试、44 项桥接断言、23 项接收端断言通过。预览通过换灯、过期清除、方向选择与开关检查。尚未部署，真实路口与 SDK 授权待实测。",
+  "stage": "candidate",
+  "deployment_performed": false
+}

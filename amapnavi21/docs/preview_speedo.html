@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>码表页预览 480x480</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #cdd8e6;
+    display: flex; gap: 18px; align-items: flex-start;
+    padding: 8px 4px;
+  }
+  #wrap { position: relative; width: 480px; height: 480px; flex: 0 0 auto; }
+  /* 圆屏裁剪：真实面板是圆形的，四角看不到 */
+  #screen {
+    width: 480px; height: 480px; border-radius: 50%; overflow: hidden;
+    background: #0B1B45; position: relative;
+    box-shadow: 0 0 0 2px #1d2e40, 0 6px 24px rgba(0,0,0,.55);
+  }
+  canvas { display: block; }
+  .panel { width: 210px; font-size: 13px; line-height: 1.7; }
+  .row { margin-bottom: 10px; }
+  input[type=range] { width: 100%; }
+  .val { color: #ffc857; font-weight: 700; font-size: 15px; }
+  .hint { color: #7b8ba0; font-size: 11.5px; line-height: 1.6; }
+  button {
+    background: #16233a; color: #cdd8e6; border: 1px solid #2b3d57;
+    border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 12px;
+  }
+  button:hover { background: #1e2f4c; }
+</style>
+</head>
+<body>
+
+<div id="wrap">
+  <div id="screen"><canvas id="cv" width="480" height="480"></canvas></div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    车速 <span class="val" id="spdTxt">62</span> km/h
+    <input id="spd" type="range" min="0" max="180" value="62">
+  </div>
+  <div class="row">
+    里程 <span class="val" id="tripTxt">12.4</span> km
+    <input id="trip" type="range" min="0" max="999" value="124">
+  </div>
+  <div class="row"><button id="anim">自动跑起来</button></div>
+  <div class="hint">
+    1.75 寸码表移植到 2.1 寸 480×480<br>
+    色值：底 #0B1B45 · 刻度带 #3C55A4 · 红区 140–180<br>
+    270° 表盘 135°→405°，每 2km/h 一格<br>
+    指针 30 段橙红渐变，r70→r160
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 480, H = 480, CX = 240, CY = 240;
+const A0 = 135, A1 = 405, VMAX = 180, RED_FROM = 140;
+
+const C = {
+  bg:      '#0B1B45',
+  band:    '#3C55A4',
+  bandDim: '#243A6E',
+  tick:    '#9FB6E8',
+  tickDim: '#5C7099',
+  red:     '#E8394B',
+  text:    '#FFFFFF',
+  sub:     '#8FA6CC',
+  needleA: '#FF8A1E',
+  needleB: '#FF2D2D'
+};
+
+const rad = d => d * Math.PI / 180;   // 画布 0°=右、正角顺时针；135° 正好是左下
+const speed2ang = v => A0 + (Math.min(v, VMAX) / VMAX) * (A1 - A0);
+
+function drawDial() {
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 刻度带（蓝紫厚弧）
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = C.band;
+  ctx.lineWidth = 26;
+  ctx.beginPath();
+  ctx.arc(CX, CY, 196, rad(A0), rad(A1), false);
+  ctx.stroke();
+
+  // 红区（140-180）
+  ctx.strokeStyle = C.red;
+  ctx.lineWidth = 26;
+  ctx.beginPath();
+  ctx.arc(CX, CY, 196, rad(speed2ang(RED_FROM)), rad(A1), false);
+  ctx.stroke();
+
+  // 刻度线：每 2km/h 一格，每 20 一大格
+  for (let v = 0; v <= VMAX; v += 2) {
+    const a = rad(speed2ang(v));
+    const major = (v % 20 === 0);
+    const mid = (v % 10 === 0);
+    const rOut = 182;
+    const rIn = major ? 158 : (mid ? 166 : 172);
+    ctx.strokeStyle = v >= RED_FROM ? '#FF7C88' : (major ? C.text : C.tick);
+    ctx.lineWidth = major ? 4 : (mid ? 2.5 : 1.6);
+    ctx.beginPath();
+    ctx.moveTo(CX + Math.cos(a) * rIn, CY + Math.sin(a) * rIn);
+    ctx.lineTo(CX + Math.cos(a) * rOut, CY + Math.sin(a) * rOut);
+    ctx.stroke();
+  }
+
+  // 刻度数字
+  ctx.fillStyle = '#DCE7FA';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 22px "Segoe UI", "Microsoft YaHei", sans-serif';
+  for (let v = 0; v <= VMAX; v += 20) {
+    const a = rad(speed2ang(v));
+    const r = 138;
+    ctx.fillStyle = v >= RED_FROM ? '#FF8A96' : '#DCE7FA';
+    ctx.fillText(String(v), CX + Math.cos(a) * r, CY + Math.sin(a) * r);
+  }
+}
+
+function needle(v) {
+  const a = rad(speed2ang(v));
+  const SEG = 30, r0 = 70, r1 = 160;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < SEG; i++) {
+    const t0 = i / SEG, t1 = (i + 1) / SEG;
+    const ra = r0 + (r1 - r0) * t0, rb = r0 + (r1 - r0) * t1;
+    // 橙 -> 红 渐变
+    const k = i / (SEG - 1);
+    const rr = Math.round(255);
+    const gg = Math.round(138 + (45 - 138) * k);
+    const bb = Math.round(30 + (45 - 30) * k * 0);
+    ctx.strokeStyle = `rgb(${rr},${gg},${Math.round(30 - 5 * k)})`;
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(CX + Math.cos(a) * ra, CY + Math.sin(a) * ra);
+    ctx.lineTo(CX + Math.cos(a) * rb, CY + Math.sin(a) * rb);
+    ctx.stroke();
+  }
+}
+
+function centerText(v, trip) {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  // 主数字（白，居中）
+  ctx.fillStyle = C.text;
+  ctx.font = '700 104px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillText(String(Math.round(v)), CX - 7, CY + 26);
+  // km/h（数字下方 70px）
+  ctx.fillStyle = C.sub;
+  ctx.font = '400 24px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillText('km/h', CX, CY + 26 + 70 - 24);
+  // 里程
+  ctx.fillStyle = C.sub;
+  ctx.font = '400 19px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillText(trip.toFixed(1) + ' km', CX, CY + 150);
+}
+
+let speed = 62, trip = 12.4;
+function render() {
+  drawDial();
+  needle(speed);
+  centerText(speed, trip);
+}
+
+const spdEl = document.getElementById('spd');
+const tripEl = document.getElementById('trip');
+const spdTxt = document.getElementById('spdTxt');
+const tripTxt = document.getElementById('tripTxt');
+
+spdEl.addEventListener('input', () => {
+  speed = +spdEl.value; spdTxt.textContent = speed; render();
+});
+tripEl.addEventListener('input', () => {
+  trip = +tripEl.value / 10; tripTxt.textContent = trip.toFixed(1); render();
+});
+
+let animId = null, t0 = 0;
+document.getElementById('anim').addEventListener('click', e => {
+  if (animId) { cancelAnimationFrame(animId); animId = null; e.target.textContent = '自动跑起来'; return; }
+  e.target.textContent = '停止';
+  t0 = performance.now();
+  const tick = now => {
+    const t = (now - t0) / 1000;
+    speed = 60 + 55 * Math.sin(t * 0.9) + 12 * Math.sin(t * 2.7);
+    speed = Math.max(0, Math.min(180, speed));
+    trip += 0.02;
+    spdEl.value = Math.round(speed); spdTxt.textContent = Math.round(speed);
+    tripEl.value = Math.round(trip * 10); tripTxt.textContent = trip.toFixed(1);
+    render();
+    animId = requestAnimationFrame(tick);
+  };
+  animId = requestAnimationFrame(tick);
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Navigation 1.3.35 + 桥接 v8.0 · 路线红绿灯精准预判与偏航重算交互预览</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2309111f' stroke='%2338bdf8' stroke-width='3'/%3E%3Ccircle cx='16' cy='10' r='3' fill='%23ff5a67'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffc857'/%3E%3Ccircle cx='16' cy='22' r='3' fill='%233ddc84'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #070e19;
+      --panel: #101d30;
+      --panel2: #0b1524;
+      --border: #223958;
+      --text: #eef5ff;
+      --muted: #93abc7;
+      --blue: #38bdf8;
+      --accent: #4da3ff;
+      --green: #3ddc84;
+      --amber: #ffc857;
+      --red: #ff5a67;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 16% 0%, #142a47 0%, var(--bg) 56%);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    }
+    main { max-width: 1440px; margin: 0 auto; padding: 18px 18px 40px; }
+    .header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .eyebrow { font-size: 12px; letter-spacing: 1.8px; color: #79c4ff; font-weight: 700; }
+    h1 { margin: 4px 0 6px; font-size: 23px; line-height: 1.25; }
+    .subtitle { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid #2d4d73; background: #12253f; color: #a7d4ff;
+    }
+    .pill.ok { border-color: #257350; background: #0f3325; color: #6ef0b0; }
+    .pill.amber { border-color: #805c1c; background: #33250e; color: #ffd97d; }
+
+    .scenario-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+    }
+    .sc-btn {
+      cursor: pointer; border: 1px solid #2b476b; background: #112138; color: #cfe3fb;
+      border-radius: 12px; padding: 9px 13px; font-size: 13px; font-weight: 600;
+      transition: all .15s ease; text-align: left;
+    }
+    .sc-btn:hover { border-color: #4da3ff; background: #162c4a; }
+    .sc-btn.active {
+      border-color: #38bdf8; background: linear-gradient(135deg, #13395d, #152b49);
+      color: #fff; box-shadow: 0 0 0 1px rgba(56,189,248,.35);
+    }
+    .sc-btn.yaw-btn { border-color: #7c3540; background: #2c151d; color: #ffb3bc; }
+    .sc-btn.yaw-btn.active {
+      border-color: #ff6473; background: linear-gradient(135deg, #521a26, #35141d);
+      color: #fff; box-shadow: 0 0 0 1px rgba(255,100,115,.4);
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 356px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) { .grid-main { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 15px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.36);
+    }
+    .card h2 {
+      margin: 0 0 11px; font-size: 15.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      background: #1a314e; color: #9ecbff; border: 1px solid #325782;
+    }
+    .badge.ok { background: #123828; color: #67ebb0; border-color: #277354; }
+    .badge.warn { background: #3f1922; color: #ff95a1; border-color: #873243; }
+    .badge.amber { background: #3b2b11; color: #ffd67a; border-color: #7d5b1f; }
+
+    /* Phone Simulator */
+    .phone-frame {
+      width: 332px; max-width: 100%; margin: 0 auto;
+      border-radius: 28px; padding: 9px;
+      background: linear-gradient(155deg, #2d3f58, #111b29);
+      box-shadow: 0 16px 38px rgba(0,0,0,.55), inset 0 0 0 1.5px #445e80;
+    }
+    .phone-screen {
+      width: 100%; border-radius: 21px; overflow: hidden;
+      background: #0b1220; border: 1px solid #243750;
+      display: flex; flex-direction: column;
+    }
+    .phone-status {
+      height: 28px; padding: 0 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; color: #d7e5f7; background: #0f1a2d;
+      border-bottom: 1px solid #1b2d47;
+    }
+    .phone-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .p-card {
+      background: #132136; border: 1px solid #253b59; border-radius: 14px; padding: 11px 12px;
+    }
+    .p-card-title {
+      font-size: 13px; font-weight: 700; color: #e9f3ff;
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px;
+    }
+    .p-sub { font-size: 11.5px; color: #9db4ce; line-height: 1.5; }
+    .p-green { color: var(--green); font-size: 12px; font-weight: 600; margin-top: 4px; }
+    .p-blue { color: #7dd3fc; font-size: 12px; margin-top: 4px; }
+    .p-warn { color: #fda4af; font-size: 12px; font-weight: 600; margin-top: 4px; }
+    .p-btn {
+      width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: none;
+      font-size: 12.5px; font-weight: 700; color: #fff; cursor: pointer;
+      background: #0ea5e9; transition: opacity .15s;
+    }
+    .p-btn.bound { background: #334967; }
+    .p-btn:hover { opacity: .9; }
+
+    .p-light-hero {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 12px; background: #0d1728; border: 1px solid #233a57;
+    }
+    .p-light-dot {
+      width: 46px; height: 46px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 800; color: #061018;
+      box-shadow: 0 0 18px rgba(0,0,0,.4);
+    }
+    .p-light-num { font-size: 28px; font-weight: 800; font-family: Consolas, monospace; line-height: 1; }
+    .p-tabs {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      border-top: 1px solid #1f324d; background: #0d1626;
+      padding: 7px 4px; font-size: 11px; text-align: center; color: #7e97b6;
+    }
+    .p-tabs .cur { color: #38bdf8; font-weight: 700; }
+
+    /* Right Workspace */
+    .right-stack { display: flex; flex-direction: column; gap: 15px; }
+    .map-wrap {
+      background: var(--panel2); border: 1px solid #1e334f; border-radius: 14px;
+      padding: 10px; position: relative;
+    }
+    canvas#routeCanvas {
+      width: 100%; height: 270px; display: block; border-radius: 10px; background: #07101c;
+    }
+    .controls-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px;
+      padding: 10px 12px; border-radius: 12px; background: #0d1829; border: 1px solid #1e334f;
+    }
+    .slider-box { flex: 1; min-width: 240px; }
+    .slider-head {
+      display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 5px;
+    }
+    input[type=range] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+    .ctrl-btn {
+      cursor: pointer; padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+      border: 1px solid #2e5580; background: #143052; color: #d9eeff;
+    }
+    .ctrl-btn:hover { background: #1b3f6b; }
+    .ctrl-btn.danger { border-color: #883041; background: #461723; color: #ffb3bd; }
+    .ctrl-btn.danger:hover { background: #5e1d2d; }
+
+    /* Dual HUD Comparison */
+    .hud-compare {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+    }
+    @media (max-width: 780px) { .hud-compare { grid-template-columns: 1fr; } }
+    .hud-col {
+      display: flex; flex-direction: column; align-items: center; gap: 9px;
+      padding: 12px; border-radius: 16px;
+      background: var(--panel2); border: 1px solid #1e334f;
+    }
+    .hud-col.featured {
+      border-color: #2b79b8;
+      background: linear-gradient(180deg, #0e2038 0%, #0a1423 100%);
+      box-shadow: inset 0 0 0 1px rgba(56,189,248,.16);
+    }
+    .hud-head {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      font-size: 13.5px; font-weight: 700; gap: 8px;
+    }
+    .bezel {
+      width: 236px; max-width: 100%; aspect-ratio: 1 / 1; border-radius: 50%; padding: 9px;
+      background: radial-gradient(circle at 30% 25%, #2c384a 0%, #101620 58%, #070b11 100%);
+      box-shadow: 0 12px 28px rgba(0,0,0,.6), inset 0 1px 2px rgba(255,255,255,.15);
+    }
+    .bezel canvas { width: 100%; height: 100%; border-radius: 50%; display: block; background: #04080e; }
+    .verdict {
+      width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.5;
+      background: #101e33; border: 1px solid #223956; color: #c8dcf4;
+    }
+    .verdict.good { border-color: #256d4d; background: #0e2c21; color: #b8f7d6; }
+    .verdict.bad { border-color: #7c3140; background: #31151d; color: #ffc1c9; }
+
+    /* Telemetry & IPC Inspector */
+    .ipc-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+    }
+    @media (max-width: 820px) { .ipc-grid { grid-template-columns: 1fr; } }
+    .code-box {
+      background: #08111e; border: 1px solid #1e334e; border-radius: 12px; padding: 10px 12px;
+    }
+    .code-title {
+      font-size: 12px; font-weight: 700; color: #7ec8ff; margin-bottom: 6px;
+      display: flex; justify-content: space-between; gap: 8px;
+    }
+    pre {
+      margin: 0; font-family: Consolas, "Courier New", monospace; font-size: 11.5px;
+      line-height: 1.5; color: #cde2fa; white-space: pre-wrap; word-break: break-all;
+      max-height: 165px; overflow-y: auto;
+    }
+    .timeline {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+    }
+    .tl-step {
+      padding: 5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid #263f61; background: #102037; color: #9db6d3; cursor: pointer;
+    }
+    .tl-step.active { border-color: #ff6473; background: #461724; color: #fff; }
+    .tl-step.done { border-color: #297454; background: #113426; color: #7af0b8; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="header">
+    <div>
+      <div class="eyebrow">Navigation · 方案 B 全链路交互预览</div>
+      <h1>鸿蒙 1.3.35 + 桥接 v8.0：高德路线精准红绿灯预判 & 偏航重算隔离</h1>
+      <p class="subtitle">内置与实机代码一致的 <code>TrafficPilotLocalPolicy</code> 空间坐标 / 沿线拓扑 / <code>nxt[0..2]</code> 匹配引擎与偏航状态机，直观对比旧版 1.3.34 + v7.7 与新版 1.3.35 + v8.0 的表盘输出。</p>
+    </div>
+    <div class="pill-row">
+      <span class="pill ok">鸿蒙 1.3.35 (1000039) · 已部署</span>
+      <span class="pill ok">桥接 v8.0 · shared_v=2</span>
+      <span class="pill">22 套鸿蒙 + 477 项桥接断言全过</span>
+    </div>
+  </div>
+
+  <div class="scenario-bar" id="scenarioBar">
+    <button class="sc-btn active" data-sc="early520">1. 520m 远距提前预判左转</button>
+    <button class="sc-btn" data-sc="midStraight">2. 中间直行灯保护 → 过灯瞬切左转</button>
+    <button class="sc-btn" data-sc="freeRight">3. 无灯自由右转穿透预判 nxt[0]</button>
+    <button class="sc-btn" data-sc="offRouteSkip">4. 60m 无灯右转抑制旧直行假灯</button>
+    <button class="sc-btn yaw-btn" data-sc="yawCycle">5. 偏航重算全周期（Stage 1 → Stage 2 硬重算）</button>
+  </div>
+
+  <div class="grid-main">
+    <!-- Left: HarmonyOS 1.3.35 Phone Simulator -->
+    <div class="card">
+      <h2>
+        <span>鸿蒙 1.3.35 手机端预览</span>
+        <span class="badge ok" id="phoneModeBadge">真实导航中</span>
+      </h2>
+      <div class="phone-frame">
+        <div class="phone-screen">
+          <div class="phone-status">
+            <span>15:05</span>
+            <span>5G · GNSS 18星 · BLE已连</span>
+          </div>
+          <div class="phone-body">
+            <!-- Traffic Light Live Card -->
+            <div class="p-card">
+              <div class="p-card-title">
+                <span>实时红绿灯领航（自动匹配）</span>
+                <span class="badge ok" id="phoneMatchBadge">coord</span>
+              </div>
+              <div class="p-light-hero">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div class="p-light-dot" id="phoneLightDot" style="background:#ff5a67;">←</div>
+                  <div>
+                    <div id="phoneLightTitle" style="font-size:14px;font-weight:700;">左转红灯</div>
+                    <div id="phoneLightSub" class="p-sub">距路口 520 m · 航向 0°</div>
+                  </div>
+                </div>
+                <div class="p-light-num" id="phoneLightSec" style="color:#ff5a67;">42s</div>
+              </div>
+            </div>
+
+            <!-- Route Sync Binding Card (New in 1.3.35!) -->
+            <div class="p-card">
+              <div class="p-card-title">
+                <span>高德路线同步（v8.0 联动）</span>
+                <span class="badge" id="routeBindBadge">已持久化</span>
+              </div>
+              <div class="p-sub">向红绿灯领航注入高德 GCJ-02 折线，使 <code>liblight.so</code> 沿实际规划路线返回多路口坐标。</div>
+              <div id="phoneRouteState" class="p-green">已同步高德路线 · 42 点 (rev 800102)</div>
+              <div id="phoneRouteAck" class="p-green">桥接已注入高德路线 · 42 点 (rev 800102)</div>
+              <button class="p-btn bound" id="toggleBindBtn">更换路线同步文件（点击可模拟解绑/重绑）</button>
+            </div>
+
+            <!-- Navigation & Yaw Status Card -->
+            <div class="p-card">
+              <div class="p-card-title">
+                <span>高德导航拓扑 & 偏航看门狗</span>
+                <span class="badge ok" id="phoneYawBadge">在线路上</span>
+              </div>
+              <div class="p-sub" id="phoneTopoInfo">已提取路线红绿灯节点：1 个 · 前方 520m 左转</div>
+              <div class="p-blue" id="phoneGnssInfo">系统 GNSS 真实航向喂点：开启 (extra_gps=1)</div>
+            </div>
+          </div>
+          <div class="p-tabs">
+            <span>导航</span>
+            <span class="cur">红绿灯</span>
+            <span>设备</span>
+            <span>状态</span>
+            <span>测试</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Route Map + Dual HUD Comparison + IPC Inspector -->
+    <div class="right-stack">
+      <!-- Route Map & Controls -->
+      <div class="card">
+        <h2>
+          <span id="scTitle">场景 1 · 520 m 远距提前预判左转（中间无其他红绿灯）</span>
+          <span class="badge ok" id="scModeTag">匹配模式：coord</span>
+        </h2>
+        <div class="map-wrap">
+          <canvas id="routeCanvas" width="940" height="270"></canvas>
+          <div class="controls-row">
+            <div class="slider-box">
+              <div class="slider-head">
+                <span id="sliderLabel">车辆沿路线推进距离</span>
+                <strong id="sliderVal" style="color:#7dd3fc;font-family:Consolas,monospace;">0 m</strong>
+              </div>
+              <input type="range" id="posSlider" min="0" max="420" value="0" step="5">
+            </div>
+            <button class="ctrl-btn" id="playBtn">▶ 自动行驶演示</button>
+            <button class="ctrl-btn danger" id="stepYawBtn" style="display:none;">⚡ 下一步偏航阶段</button>
+          </div>
+          <div class="timeline" id="yawTimeline" style="display:none;">
+            <span class="tl-step active" data-stage="0">0. 正常沿北行原路线</span>
+            <span class="tl-step" data-stage="1">1. 偏航 3s：清灯 + active:0</span>
+            <span class="tl-step" data-stage="2">2. Stage 1 重算（忽略旧路 update_path）</span>
+            <span class="tl-step" data-stage="3">3. Stage 2 硬重规划（不断导航）</span>
+            <span class="tl-step" data-stage="4">4. 新东行路线生效 · 锁定右转灯</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Old vs New HUD Comparison -->
+      <div class="card">
+        <h2>
+          <span>表盘实效对比：旧版 1.3.34 + v7.7 vs 新版 1.3.35 + v8.0</span>
+          <span class="badge">ESP32 1.75″/1.85″ 固件无需改动</span>
+        </h2>
+        <div class="hud-compare">
+          <div class="hud-col">
+            <div class="hud-head">
+              <span>旧版：鸿蒙 1.3.34 + 桥接 v7.7</span>
+              <span class="badge warn" id="oldBadge">误判</span>
+            </div>
+            <div class="bezel"><canvas id="hudOld" width="320" height="320"></canvas></div>
+            <div class="verdict bad" id="oldVerdict"></div>
+          </div>
+          <div class="hud-col featured">
+            <div class="hud-head">
+              <span>新版：鸿蒙 1.3.35 + 桥接 v8.0</span>
+              <span class="badge ok" id="newBadge">精准预判</span>
+            </div>
+            <div class="bezel"><canvas id="hudNew" width="320" height="320"></canvas></div>
+            <div class="verdict good" id="newVerdict"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live IPC & Log Inspector -->
+      <div class="card">
+        <h2>
+          <span>双文件 IPC 实时报文 & PilotRouteMatch 诊断</span>
+          <span class="badge">单写者无竞争 · 跨重启单调 rev</span>
+        </h2>
+        <div class="ipc-grid">
+          <div class="code-box">
+            <div class="code-title">
+              <span>Navigation-route.json（鸿蒙写 → 桥接读）</span>
+              <span id="routeJsonTag" style="color:#3ddc84;">active=1</span>
+            </div>
+            <pre id="routeJsonPre"></pre>
+          </div>
+          <div class="code-box">
+            <div class="code-title">
+              <span>Navigation-traffic.json（桥接 v8 写 → 鸿蒙读）</span>
+              <span id="trafficJsonTag" style="color:#7dd3fc;">shared_v=2</span>
+            </div>
+            <pre id="trafficJsonPre"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ===================== Core 1.3.35 vs 1.3.34 Matching Algorithms =====================
+const DIR_NAME = { 0: '未知', 1: '左转', 2: '直行', 3: '右转', 4: '掉头' };
+const DIR_ARROW = { 0: '•', 1: '←', 2: '↑', 3: '→', 4: '↺' };
+const STATUS_NAME = { 2: '红灯', 4: '绿灯', 8: '黄灯' };
+const STATUS_COLOR = { 2: '#ff5a67', 4: '#3ddc84', 8: '#ffc857' };
+
+function geoDistM(lat1, lon1, lat2, lon2) {
+  const cosLat = Math.cos(((lat1 + lat2) * 0.5) * Math.PI / 180);
+  const dx = (lon2 - lon1) * 111320 * cosLat;
+  const dy = (lat2 - lat1) * 111320;
+  return Math.round(Math.sqrt(dx * dx + dy * dy));
+}
+
+function angDiff(a, b) {
+  const d = Math.abs(((a % 360) + 360) % 360 - ((b % 360) + 360) % 360);
+  return d > 180 ? 360 - d : d;
+}
+
+// Legacy 1.3.34 single-step distance heuristic (no upcomingLights, no coords, no nxt[])
+function matchLegacy1334(hint, primary) {
+  if (!primary) return { phase: null, mode: 'none' };
+  let targetDir = 2;
+  if (hint.navigating) {
+    const { laneDirection: laneDir, maneuverDirection: manDir, nextMeters: nextM } = hint;
+    if (laneDir >= 1 && laneDir <= 4) {
+      if (laneDir !== 2 && nextM >= 0 && ((primary.dist_m >= 0 && nextM > primary.dist_m + 180) || (primary.dist_m < 0 && nextM > 350))) {
+        targetDir = 2;
+      } else {
+        targetDir = laneDir;
+      }
+    } else if (manDir >= 1 && manDir <= 4) {
+      if (manDir === 2) targetDir = 2;
+      else if (primary.dist_m >= 0 && nextM >= 0) targetDir = nextM <= primary.dist_m + 120 ? manDir : 2;
+      else if (nextM >= 0) targetDir = nextM <= 300 ? manDir : 2;
+      else targetDir = manDir;
+    }
+  }
+  const exact = primary.phases.find(p => p.dir === targetDir);
+  if (exact) return { phase: exact, mode: 'legacy', cross: primary, cidx: 0 };
+  if (targetDir === 1) return { phase: primary.phases.find(p => p.dir === 2) || null, mode: 'legacy_fallback', cross: primary, cidx: 0 };
+  if (targetDir === 2 && primary.phases.length === 1) return { phase: primary.phases[0], mode: 'legacy_sole', cross: primary, cidx: 0 };
+  return { phase: null, mode: 'legacy_none', cross: primary, cidx: 0 };
+}
+
+function selectPhaseOnCrossing(crossing, targetDir, hint, allowKeepRight) {
+  const exact = crossing.phases.find(p => p.dir === targetDir);
+  if (exact) return exact;
+  if (targetDir === 4) return crossing.phases.find(p => p.dir === 1) || crossing.phases.find(p => p.dir === 2) || null;
+  if (targetDir === 1) return crossing.phases.find(p => p.dir === 2) || null;
+  if (targetDir === 2 && crossing.phases.length === 1) return crossing.phases[0];
+  if (allowKeepRight && targetDir === 3 && hint.navigating && hint.maneuverDirection === 2) {
+    return crossing.phases.find(p => p.dir === 2) || null;
+  }
+  return null;
+}
+
+// New 1.3.35 + v8.0 spatial & topological multi-crossing engine
+function matchNew1335(hint, crossings, routeBound, ack) {
+  if (!crossings || crossings.length === 0) return { phase: null, mode: 'none', cidx: -1, cross: null, light: null };
+  const primary = crossings[0];
+  const upcoming = hint.navigating ? (hint.upcomingLights || []) : [];
+  if (upcoming.length > 0) {
+    const matched = [];
+    for (let ci = 0; ci < crossings.length; ci++) {
+      const c = crossings[ci];
+      let bestCoord = null;
+      if (routeBound && c.lat && c.lon) {
+        for (const l of upcoming) {
+          const dCoord = geoDistM(c.lat, c.lon, l.lat, l.lon);
+          if (dCoord > 65) continue;
+          if (c.in_angle >= 0 && l.approachAngle >= 0 && angDiff(c.in_angle, l.approachAngle) > 48) continue;
+          if (!bestCoord || dCoord < bestCoord.err) bestCoord = { c, ci, l, mode: 'coord', err: dCoord };
+        }
+      }
+      if (bestCoord) { matched.push(bestCoord); continue; }
+      let bestDist = null;
+      for (const l of upcoming) {
+        const tol = Math.max(75, Math.round(l.distAlongRouteM * 0.28));
+        const dDist = Math.abs(c.dist_m - l.distAlongRouteM);
+        if (dDist > tol) continue;
+        if (c.in_angle >= 0 && l.approachAngle >= 0 && angDiff(c.in_angle, l.approachAngle) > 45) continue;
+        if (routeBound && c.lat && c.lon && geoDistM(c.lat, c.lon, l.lat, l.lon) > 140) continue;
+        if (!bestDist || dDist < bestDist.err) bestDist = { c, ci, l, mode: 'route_dist', err: dDist };
+      }
+      if (bestDist) matched.push(bestDist);
+    }
+    if (matched.length > 0) {
+      matched.sort((a, b) => a.l.distAlongRouteM - b.l.distAlongRouteM || (a.mode === 'coord' ? -1 : 1) || a.ci - b.ci);
+      for (const item of matched) {
+        const ph = selectPhaseOnCrossing(item.c, item.l.turnDirection, hint, !item.l.isStepEnd);
+        if (ph) {
+          return {
+            phase: ph,
+            mode: item.ci > 0 ? item.mode + '_nxt' : item.mode,
+            cidx: item.ci,
+            cross: item.c,
+            light: item.l
+          };
+        }
+      }
+      return { phase: null, mode: 'matched_no_phase', cidx: matched[0].ci, cross: matched[0].c, light: matched[0].l };
+    }
+    if (hint.maneuverDirection !== 0 && hint.maneuverDirection !== 2 && hint.nextMeters >= 0 && primary.dist_m > hint.nextMeters + 90) {
+      return { phase: null, mode: 'off_route_skip', cidx: 0, cross: primary, light: null };
+    }
+  }
+  const usePref = hint.navigating && primary.user_pref >= 1 && primary.user_pref <= 4 && ack && ack.ok && ack.pts >= 2;
+  if (usePref) {
+    return { phase: selectPhaseOnCrossing(primary, primary.user_pref, hint, true), mode: 'sdk_pref', cidx: 0, cross: primary, light: null };
+  }
+  const fb = matchLegacy1334(hint, primary);
+  return { phase: fb.phase, mode: hint.navigating ? 'fallback' : 'cruise_fallback', cidx: 0, cross: primary, light: null };
+}
+
+// ===================== Interactive Scenarios =====================
+let state = {
+  sc: 'early520',
+  posM: 0,
+  yawStage: 0,
+  routeBound: true,
+  playing: false,
+  timer: null,
+  rev: 800102,
+};
+
+function buildFrame() {
+  const pos = state.posM;
+  if (state.sc === 'early520') {
+    const rem = Math.max(40, 520 - pos);
+    const lLat = 22.90467, lLon = 113.6700;
+    const cross0 = {
+      dist_m: rem, in_angle: 0, lat: lLat, lon: lLon, light_type: 1, user_pref: 1, spd_limit_kph: 60,
+      phases: [
+        { dir: 2, status: 4, sec: 30 },
+        { dir: 1, status: 2, sec: 42 },
+      ],
+    };
+    return {
+      title: '场景 1 · 520 m 远距提前预判左转（中间无其他红绿灯）',
+      sliderMax: 440,
+      road: '中山大道（北行）', nextRoad: '科技西路', speed: 46, limit: 60,
+      navAct: '左转', navNextM: rem,
+      hint: {
+        navigating: true, laneDirection: 0, maneuverDirection: 1, nextMeters: rem,
+        upcomingLights: [{ distAlongRouteM: rem, lat: lLat, lon: lLon, approachAngle: 0, turnDirection: 1, isStepEnd: true }],
+      },
+      // Old v7.7 had dist_m=-1 or unknown >300m -> old heuristic fell back to straight!
+      legacyCross: { ...cross0, dist_m: -1 },
+      crossings: [cross0],
+      routeSync: { active: 1, pts: 42, rev: state.rev, reason: 'start' },
+      yawStatus: '在线路上', yawWarn: false,
+      explainOld: rem > 300
+        ? `旧版阈值限制 next_m (${rem}m) > 300m，强行回退显示直行绿灯 30s，导致提前并道误判。`
+        : `直到距路口 ≤300m 旧版才勉强切回左转红灯（已错失远距提前变道窗口）。`,
+      explainNew: `高德拓扑已确认前方 ${rem}m 处左转灯前无中间红绿灯，新版 1.3.35 坐标/拓扑直接命中，远在 520m 即稳定提前预判「左转红灯 42s」。`,
+      mapKind: 'early520',
+    };
+  }
+
+  if (state.sc === 'midStraight') {
+    const d1 = 120 - pos;
+    const d2 = 320 - pos;
+    const l1 = { distAlongRouteM: Math.max(0, d1), lat: 22.90108, lon: 113.6700, approachAngle: 0, turnDirection: 2, isStepEnd: false };
+    const l2 = { distAlongRouteM: Math.max(15, d2), lat: 22.90288, lon: 113.6700, approachAngle: 0, turnDirection: 1, isStepEnd: true };
+    const upcoming = d1 >= -15 ? [l1, l2] : [l2];
+    const c1 = {
+      dist_m: Math.max(5, d1), in_angle: 0, lat: l1.lat, lon: l1.lon, light_type: 1, user_pref: 2, spd_limit_kph: 60,
+      phases: [{ dir: 2, status: 2, sec: 18 }, { dir: 1, status: 4, sec: 33 }],
+    };
+    const c2 = {
+      dist_m: Math.max(15, d2), in_angle: 0, lat: l2.lat, lon: l2.lon, light_type: 1, user_pref: 1, spd_limit_kph: 60,
+      phases: [{ dir: 2, status: 4, sec: 25 }, { dir: 1, status: 2, sec: 44 }],
+    };
+    const crossings = d1 >= 5 ? [c1, c2] : [c1, c2]; // Even while bridge still reports c1 as primary for 1s after passing, nxt[0]=c2 matches!
+    const passedMid = d1 < -15;
+    return {
+      title: '场景 2 · 120 m 中间直行灯保护 → 越过路口瞬间从 nxt[0] 切左转灯',
+      sliderMax: 260,
+      road: '北行主干道', nextRoad: '人民西路', speed: 38, limit: 60,
+      navAct: '左转', navNextM: Math.max(15, d2),
+      hint: {
+        navigating: true, laneDirection: 1, maneuverDirection: 1, nextMeters: Math.max(15, d2),
+        upcomingLights: upcoming,
+      },
+      legacyCross: passedMid ? c1 : c1,
+      crossings,
+      routeSync: { active: 1, pts: 56, rev: state.rev, reason: 'start' },
+      yawStatus: '在线路上', yawWarn: false,
+      explainOld: !passedMid
+        ? `当前距左转仅 ${d2}m（但中间 120m 还有直行红灯），旧版因 laneDirection=左转 且 nextM - crossDistM 接近边界，容易把中间直行红灯误显成左转绿灯！`
+        : `刚过第一个直行灯、桥接主路口尚未切换前，旧版仍在显示已过路口的旧直行红灯。`,
+      explainNew: !passedMid
+        ? `新版通过空间坐标精准锁定前方 ${Math.max(5, d1)}m 中间直行灯（turnDirection=直行），绝不被 320m 远端左转引导污染！`
+        : `刚越过 120m 路口，高德拓扑切至下一个 320m 左转灯，新版立刻从 nxt[0] 穿透锁定「左转红灯 44s」（mode=coord_nxt）！`,
+      mapKind: 'midStraight',
+    };
+  }
+
+  if (state.sc === 'freeRight') {
+    const remTurn = Math.max(10, 100 - pos);
+    const remNext = Math.max(30, 240 - pos);
+    const l0 = { distAlongRouteM: remTurn, lat: 22.90090, lon: 113.67000, approachAngle: 0, turnDirection: 3, isStepEnd: true };
+    const l1 = { distAlongRouteM: remNext, lat: 22.90090, lon: 113.67136, approachAngle: 90, turnDirection: 1, isStepEnd: true };
+    const c0 = {
+      dist_m: remTurn, in_angle: 0, lat: l0.lat, lon: l0.lon, light_type: 1, user_pref: 3, spd_limit_kph: 60,
+      phases: [{ dir: 2, status: 2, sec: 29 }, { dir: 1, status: 2, sec: 50 }], // No dir=3 right arrow!
+    };
+    const c1 = {
+      dist_m: remNext, in_angle: 90, lat: l1.lat, lon: l1.lon, light_type: 1, user_pref: 1, spd_limit_kph: 50,
+      phases: [{ dir: 1, status: 2, sec: 35 }, { dir: 2, status: 4, sec: 12 }],
+    };
+    return {
+      title: '场景 3 · 无右转信号灯（自由右转）自动穿透预判转弯后 nxt[0] 左转灯',
+      sliderMax: 85,
+      road: '滨海路（北行）', nextRoad: '东兴支路', speed: 32, limit: 60,
+      navAct: '右转', navNextM: remTurn,
+      hint: {
+        navigating: true, laneDirection: 3, maneuverDirection: 3, nextMeters: remTurn,
+        upcomingLights: [l0, l1],
+      },
+      legacyCross: c0,
+      crossings: [c0, c1],
+      routeSync: { active: 1, pts: 64, rev: state.rev, reason: 'start' },
+      yawStatus: '在线路上', yawWarn: false,
+      explainOld: `旧版桥接只返回当前路口 C_0（无右转信号灯），完全看不到转弯后的路口，表盘全程空白无提前预判。`,
+      explainNew: `桥接 v8.0 注入路线后同时回传 nxt[0]（转弯后东行 90° 路口 C_1）；新版跳过自由右转，直接穿透提前预判「左转红灯 35s」（mode=coord_nxt）！`,
+      mapKind: 'freeRight',
+    };
+  }
+
+  if (state.sc === 'offRouteSkip') {
+    const remTurn = Math.max(15, 60 - pos);
+    const lNext = { distAlongRouteM: remTurn + 300, lat: 22.90054, lon: 113.67300, approachAngle: 90, turnDirection: 2, isStepEnd: false };
+    const bogusStraight = {
+      dist_m: remTurn + 200, in_angle: 0, lat: 22.90234, lon: 113.67000, light_type: 1, user_pref: 2, spd_limit_kph: 60,
+      phases: [{ dir: 2, status: 2, sec: 22 }],
+    };
+    return {
+      title: '场景 4 · 前方 60 m 无灯右转，精准抑制旧直行道 260 m 假直行红灯',
+      sliderMax: 40,
+      road: '南环路', nextRoad: '园区东路', speed: 35, limit: 50,
+      navAct: '右转', navNextM: remTurn,
+      hint: {
+        navigating: true, laneDirection: 3, maneuverDirection: 3, nextMeters: remTurn,
+        upcomingLights: [lNext],
+      },
+      legacyCross: bogusStraight,
+      crossings: [bogusStraight],
+      routeSync: { active: 1, pts: 38, rev: state.rev, reason: 'start' },
+      yawStatus: '在线路上', yawWarn: false,
+      explainOld: `旧版未校验路口坐标与高德拓扑，若前方转弯无灯，极易把直行旧路 260m 处不经过的路口错当成自己要等的红灯（或随惯性乱显示）。`,
+      explainNew: `新版核对坐标与航向（旧路口 0° vs 新路线 90°）未命中且 primary.dist_m > nextMeters + 90m，立即触发 off_route_skip 精准抑制，绝不误报！`,
+      mapKind: 'offRouteSkip',
+    };
+  }
+
+  // Scenario 5: Yaw Reroute Full Lifecycle (Stage 1 -> Stage 2 Hard Replan)
+  const st = state.yawStage;
+  if (st === 0) {
+    const l = { distAlongRouteM: 280, lat: 22.9045, lon: 113.6700, approachAngle: 0, turnDirection: 1, isStepEnd: true };
+    const c = {
+      dist_m: 280, in_angle: 0, lat: l.lat, lon: l.lon, light_type: 1, user_pref: 1, spd_limit_kph: 60,
+      phases: [{ dir: 1, status: 2, sec: 38 }, { dir: 2, status: 4, sec: 20 }],
+    };
+    return {
+      title: '场景 5（阶段 0/4）· 正常沿原北行路线行驶，路线同步激活',
+      sliderMax: 4, road: '北行大道', nextRoad: '西行路', speed: 44, limit: 60,
+      navAct: '左转', navNextM: 280,
+      hint: { navigating: true, laneDirection: 1, maneuverDirection: 1, nextMeters: 280, upcomingLights: [l] },
+      legacyCross: c, crossings: [c],
+      routeSync: { active: 1, pts: 48, rev: state.rev, reason: 'start' },
+      yawStatus: '在线路上', yawWarn: false,
+      explainOld: `正常行驶时按旧路线匹配北行左转红灯。`,
+      explainNew: `正常沿原路线行驶：Navigation-route.json active=1，坐标命中北行左转红灯 38s。点击「下一步偏航阶段」观察偏航瞬间！`,
+      mapKind: 'yaw',
+    };
+  }
+  if (st === 1) {
+    const cEast = {
+      dist_m: 310, in_angle: 90, lat: 22.9018, lon: 113.6749, light_type: 1, user_pref: 2, spd_limit_kph: 50,
+      phases: [{ dir: 2, status: 4, sec: 26 }, { dir: 3, status: 2, sec: 33 }],
+    };
+    return {
+      title: '场景 5（阶段 1/4）· 系统 GNSS 实测偏航 3s：立刻清拓扑 + 写入 active:0',
+      sliderMax: 4, road: '北行大道（偏离 118m）', nextRoad: '检测偏航中', speed: 42, limit: -1,
+      navAct: '偏航', navNextM: -1,
+      hint: { navigating: false, laneDirection: 0, maneuverDirection: 0, nextMeters: -1, upcomingLights: [] },
+      legacyCross: cEast, crossings: [cEast],
+      routeSync: { active: 0, pts: 0, rev: state.rev + 1, reason: 'off_route' },
+      yawStatus: '已偏航 3s · 清空旧路线', yawWarn: true,
+      explainOld: `高德 11.2.1 贴路坐标仍死锁在旧北行路线上，旧版继续拿过期左转引导匹配新路红绿灯，方向错乱。`,
+      explainNew: `1.3.35 靠未贴路 GNSS 3 秒即识别偏航：瞬间清空 upcomingLights、写 active:0 通知桥接释放旧折线，并平稳回退巡航直行模式（绿灯 26s）。`,
+      mapKind: 'yaw',
+    };
+  }
+  if (st === 2) {
+    const cEast = {
+      dist_m: 295, in_angle: 90, lat: 22.9018, lon: 113.6749, light_type: 1, user_pref: 2, spd_limit_kph: 50,
+      phases: [{ dir: 2, status: 4, sec: 21 }, { dir: 3, status: 2, sec: 28 }],
+    };
+    return {
+      title: '场景 5（阶段 2/4）· Stage 1 重算触发，拦截携旧路线的提前 update_path',
+      sliderMax: 4, road: '正在重算路线…', nextRoad: 'Stage 1 reCalculateRoute', speed: 40, limit: -1,
+      navAct: '重算中', navNextM: -1,
+      hint: { navigating: false, laneDirection: 0, maneuverDirection: 0, nextMeters: -1, upcomingLights: [] },
+      legacyCross: cEast, crossings: [cEast],
+      routeSync: { active: 0, pts: 0, rev: state.rev + 2, reason: 'reroute_start' },
+      yawStatus: 'Stage 1 重算中（已拦截旧路）', yawWarn: true,
+      explainOld: `若 SDK 提前回调旧路线 onUpdateNaviPath 或静默吞单，旧版可能误清重算态导致长时间卡死。`,
+      explainNew: `Stage 1 彻底清空 routeLightNodes 并持续维持 active:0；提前到达的未变化旧路 update_path 被严格过滤，绝不向桥接回写旧路线！`,
+      mapKind: 'yaw',
+    };
+  }
+  if (st === 3) {
+    const cEast = {
+      dist_m: 285, in_angle: 90, lat: 22.9018, lon: 113.6749, light_type: 1, user_pref: 2, spd_limit_kph: 50,
+      phases: [{ dir: 2, status: 4, sec: 17 }, { dir: 3, status: 2, sec: 24 }],
+    };
+    return {
+      title: '场景 5（阶段 3/4）· Stage 1 超时 6s → 自动升级 Stage 2 硬重规划（不断导航）',
+      sliderMax: 4, road: '强力重规划中…', nextRoad: 'Stage 2 Hard Replan', speed: 39, limit: -1,
+      navAct: '重算中', navNextM: -1,
+      hint: { navigating: false, laneDirection: 0, maneuverDirection: 0, nextMeters: -1, upcomingLights: [] },
+      legacyCross: cEast, crossings: [cEast],
+      routeSync: { active: 0, pts: 0, rev: state.rev + 3, reason: 'reroute_start' },
+      yawStatus: 'Stage 2 硬重规划中 · BLE 不断航', yawWarn: true,
+      explainOld: `1.3.33 及更早版本此处无限卡死，里程冻结 20 分钟以上，高德始终不切新路线。`,
+      explainNew: `保留 1.3.34 硬重规划引擎：不发 navigationEnded、不断开 HUD，以未贴路实时 GCJ-02 坐标重新算路，同时保持红绿灯安全巡航直行显示。`,
+      mapKind: 'yaw',
+    };
+  }
+  // Stage 4: New Eastbound route active!
+  const lNew = { distAlongRouteM: 280, lat: 22.9018, lon: 113.6749, approachAngle: 90, turnDirection: 3, isStepEnd: true };
+  const cNew = {
+    dist_m: 280, in_angle: 90, lat: lNew.lat, lon: lNew.lon, light_type: 1, user_pref: 3, spd_limit_kph: 50,
+    phases: [{ dir: 2, status: 4, sec: 20 }, { dir: 3, status: 2, sec: 33 }],
+  };
+  return {
+    title: '场景 5（阶段 4/4）· 新东行路线下发完成：毫秒级重建拓扑 + 注入新折线',
+    sliderMax: 4, road: '新规划东路', nextRoad: '南行接驳路', speed: 41, limit: 50,
+    navAct: '右转', navNextM: 280,
+    hint: { navigating: true, laneDirection: 3, maneuverDirection: 3, nextMeters: 280, upcomingLights: [lNew] },
+    legacyCross: cNew, crossings: [cNew],
+    routeSync: { active: 1, pts: 36, rev: state.rev + 4, reason: 'hard_replan' },
+    yawStatus: '新路线已恢复 · 注入完成', yawWarn: false,
+    explainOld: `若未完成硬重规划，此处仍停留在旧路线；即使切路也无新路线折线注入桥接。`,
+    explainNew: `新东行路线一到达，鸿蒙立刻重建 routeLightNodes 并向桥接写入新折线（reason=hard_replan），表盘瞬间锁定新路线「右转红灯 33s」（mode=coord）！`,
+    mapKind: 'yaw',
+  };
+}
+
+// ===================== Canvas Renderers =====================
+function drawHud(canvasId, frame, res, isNew) {
+  const cvs = document.getElementById(canvasId);
+  const ctx = cvs.getContext('2d');
+  const W = cvs.width, H = cvs.height, cx = W / 2, cy = H / 2, r = W / 2 - 8;
+  ctx.clearRect(0, 0, W, H);
+
+  // Outer dial background
+  const g = ctx.createRadialGradient(cx, cy - 30, 10, cx, cy, r);
+  g.addColorStop(0, '#0f1c31');
+  g.addColorStop(1, '#04080f');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+  // Top route progress arc (traffic-colored)
+  ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#1a2d47';
+  ctx.beginPath(); ctx.arc(cx, cy, r - 10, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.strokeStyle = frame.yawWarn ? '#ffc857' : '#3ddc84';
+  ctx.beginPath(); ctx.arc(cx, cy, r - 10, Math.PI * 1.15, Math.PI * 1.62); ctx.stroke();
+
+  // Top maneuver & road
+  ctx.fillStyle = '#9ac6f5';
+  ctx.font = '600 13px "Microsoft YaHei"';
+  ctx.textAlign = 'center';
+  ctx.fillText(frame.road, cx, 48);
+  ctx.fillStyle = frame.yawWarn ? '#ffc857' : '#ffffff';
+  ctx.font = '700 18px "Microsoft YaHei"';
+  ctx.fillText(frame.navNextM > 0 ? `${frame.navNextM}m 后${frame.navAct}` : frame.nextRoad, cx, 72);
+
+  // Center Speed
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 50px Consolas, monospace';
+  ctx.fillText(String(frame.speed), cx - 34, 154);
+  ctx.fillStyle = '#7e99b8';
+  ctx.font = '600 12px "Microsoft YaHei"';
+  ctx.fillText('km/h', cx - 34, 174);
+
+  // Speed Limit Ring (top-left of center, clear separation from speed digits)
+  if (frame.limit > 0) {
+    ctx.beginPath(); ctx.arc(58, 136, 19, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#ef4444'; ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.font = '800 14px Consolas';
+    ctx.fillText(String(frame.limit), 58, 141);
+  }
+
+  // Right Traffic Light Widget (Hero of this upgrade!)
+  const lx = cx + 56, ly = 144;
+  ctx.fillStyle = '#0c182a';
+  ctx.strokeStyle = isNew ? '#2c6da8' : '#3a4a63';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(lx - 44, ly - 44, 88, 92, 16); ctx.fill(); ctx.stroke();
+
+  if (res.phase) {
+    const col = STATUS_COLOR[res.phase.status];
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(lx, ly - 15, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#071018';
+    ctx.font = '900 20px "Microsoft YaHei"';
+    ctx.fillText(DIR_ARROW[res.phase.dir], lx, ly - 8);
+    ctx.fillStyle = col;
+    ctx.font = '800 24px Consolas, monospace';
+    ctx.fillText(res.phase.sec + 's', lx, ly + 28);
+    ctx.fillStyle = '#b9d2ee';
+    ctx.font = '600 11px "Microsoft YaHei"';
+    ctx.fillText(DIR_NAME[res.phase.dir] + STATUS_NAME[res.phase.status], lx, ly + 42);
+  } else {
+    ctx.fillStyle = '#5a718f';
+    ctx.font = '700 14px "Microsoft YaHei"';
+    ctx.fillText('无灯/已抑制', lx, ly - 2);
+    ctx.font = '600 11px Consolas';
+    ctx.fillText(res.mode, lx, ly + 18);
+  }
+
+  // Bottom tag
+  ctx.fillStyle = isNew ? '#6ee7b7' : '#fda4af';
+  ctx.font = '700 12px Consolas';
+  ctx.fillText(isNew ? `1.3.35 · ${res.mode}` : `1.3.34 · ${res.mode}`, cx, H - 36);
+}
+
+function drawRouteMap(frame, newRes) {
+  const cvs = document.getElementById('routeCanvas');
+  const ctx = cvs.getContext('2d');
+  const W = cvs.width, H = cvs.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Subtle grid
+  ctx.strokeStyle = 'rgba(77,163,255,0.08)';
+  ctx.lineWidth = 1;
+  for (let x = 40; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 30; y < H; y += 45) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  const drawLightNode = (x, y, label, dir, color, active, badge) => {
+    ctx.save();
+    if (active) {
+      ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56,189,248,0.22)'; ctx.fill();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.fill();
+    ctx.fillStyle = '#071018'; ctx.font = '900 15px "Microsoft YaHei"'; ctx.textAlign = 'center';
+    ctx.fillText(DIR_ARROW[dir], x, y + 5);
+    ctx.font = '700 12px "Microsoft YaHei"';
+    const tw = ctx.measureText(label).width + 12;
+    ctx.fillStyle = 'rgba(7, 16, 28, 0.88)';
+    ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 38, tw, 18, 6); ctx.fill();
+    ctx.fillStyle = '#e6f2ff';
+    ctx.fillText(label, x, y - 25);
+    if (badge) {
+      ctx.fillStyle = '#7dd3fc'; ctx.font = '600 11px Consolas';
+      ctx.fillText(badge, x, y + 32);
+    }
+    ctx.restore();
+  };
+
+  const drawCar = (x, y, label) => {
+    ctx.save();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '700 12px "Microsoft YaHei"'; ctx.textAlign = 'center';
+    ctx.fillText(label || '本车', x, y + 26);
+    ctx.restore();
+  };
+
+  const drawPoly = (pts, color, width, dash = []) => {
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  if (frame.mapKind === 'early520') {
+    drawPoly([[90, 180], [670, 180], [670, 55]], '#38bdf8', 7);
+    drawPoly([[670, 180], [870, 180]], '#334155', 5, [6, 6]);
+    const carX = 110 + (state.posM / 440) * 480;
+    drawLightNode(670, 180, '左转灯 42s 红', 1, '#ff5a67', true, 'C0 · 坐标命中');
+    drawCar(carX, 180, `本车 (距路口 ${frame.navNextM}m)`);
+  } else if (frame.mapKind === 'midStraight') {
+    drawPoly([[90, 185], [700, 185], [700, 55]], '#38bdf8', 7);
+    const carX = 120 + (state.posM / 260) * 460;
+    const hitIdx = newRes.cidx;
+    drawLightNode(390, 185, '120m 中间直行红 18s', 2, '#ff5a67', hitIdx === 0, 'C0');
+    drawLightNode(700, 185, '320m 路口左转红 44s', 1, '#ff5a67', hitIdx === 1, 'nxt[0]');
+    drawCar(carX, 185, `本车 (+${state.posM}m)`);
+  } else if (frame.mapKind === 'freeRight') {
+    drawPoly([[90, 120], [420, 120], [420, 225], [760, 225], [760, 95]], '#38bdf8', 7);
+    const carX = 140 + (state.posM / 85) * 230;
+    drawLightNode(420, 120, '自由右转(无右灯)', 3, '#64748b', false, 'C0 跳过');
+    drawLightNode(760, 225, '转弯后左转红 35s', 1, '#ff5a67', newRes.cidx === 1, 'nxt[0] 提前预判');
+    drawCar(carX, 120, `本车 (距右转 ${frame.navNextM}m)`);
+  } else if (frame.mapKind === 'offRouteSkip') {
+    drawPoly([[90, 155], [370, 155], [370, 238], [760, 238]], '#38bdf8', 7);
+    drawPoly([[370, 155], [770, 155]], '#475569', 5, [8, 8]);
+    const carX = 160 + (state.posM / 40) * 165;
+    drawLightNode(720, 155, '旧直行道假红灯(260m)', 2, '#991b1b', false, 'off_route_skip 抑制');
+    drawLightNode(740, 238, '新路前方灯(360m)', 2, '#3ddc84', false, 'L0');
+    drawCar(carX, 155, `本车 (60m 无灯右转)`);
+  } else {
+    // Yaw lifecycle map
+    const st = state.yawStage;
+    drawPoly([[110, 175], [640, 175], [640, 55]], st < 4 ? '#38bdf8' : '#334155', st < 4 ? 7 : 5, st < 4 ? [] : [7, 7]);
+    drawPoly([[310, 175], [360, 228], [740, 228], [740, 265]], st === 4 ? '#3ddc84' : '#f59e0b', st === 4 ? 7 : 5, st === 4 ? [] : [8, 6]);
+    drawLightNode(640, 175, '原北行左转灯 38s', 1, st === 0 ? '#ff5a67' : '#475569', st === 0, st === 0 ? '原路线命中' : '已隔离清空');
+    drawLightNode(740, 228, '新东行右转灯 33s', 3, st === 4 ? '#ff5a67' : '#64748b', st === 4, st === 4 ? '新路线命中!' : '巡航直行态');
+    const carPos = [[220, 175], [405, 228], [470, 228], [525, 228], [560, 228]][st];
+    drawCar(carPos[0], carPos[1], st === 0 ? '本车(原路线)' : st < 4 ? '本车(偏航重算中)' : '本车(已切新路线)');
+  }
+}
+
+function renderAll() {
+  const frame = buildFrame();
+  const ack = state.routeBound ? { rev: frame.routeSync.rev, pts: frame.routeSync.pts, ok: true } : null;
+  const oldRes = matchLegacy1334(frame.hint, frame.legacyCross);
+  const newRes = matchNew1335(frame.hint, frame.crossings, state.routeBound, ack);
+
+  // Header & slider visibility
+  document.getElementById('scTitle').textContent = frame.title;
+  document.getElementById('scModeTag').textContent = `匹配模式：${newRes.mode}`;
+  const isYaw = state.sc === 'yawCycle';
+  document.getElementById('yawTimeline').style.display = isYaw ? 'flex' : 'none';
+  document.getElementById('stepYawBtn').style.display = isYaw ? 'inline-block' : 'none';
+  const slider = document.getElementById('posSlider');
+  if (isYaw) {
+    slider.max = 4; slider.step = 1; slider.value = state.yawStage;
+    document.getElementById('sliderLabel').textContent = '偏航重算阶段（0 → 4）';
+    document.getElementById('sliderVal').textContent = `Stage ${state.yawStage} / 4`;
+    document.querySelectorAll('.tl-step').forEach(el => {
+      const idx = Number(el.dataset.stage);
+      el.className = 'tl-step' + (idx === state.yawStage ? ' active' : idx < state.yawStage ? ' done' : '');
+    });
+  } else {
+    slider.max = frame.sliderMax; slider.step = 5; slider.value = state.posM;
+    document.getElementById('sliderLabel').textContent = '车辆沿路线推进距离';
+    document.getElementById('sliderVal').textContent = `${state.posM} m`;
+  }
+
+  // Phone simulator updates
+  document.getElementById('phoneModeBadge').textContent = frame.yawWarn ? '偏航重算保护' : '真实导航中';
+  document.getElementById('phoneModeBadge').className = 'badge ' + (frame.yawWarn ? 'warn' : 'ok');
+  document.getElementById('phoneMatchBadge').textContent = newRes.mode;
+  const dot = document.getElementById('phoneLightDot');
+  const secEl = document.getElementById('phoneLightSec');
+  if (newRes.phase) {
+    const col = STATUS_COLOR[newRes.phase.status];
+    dot.style.background = col;
+    dot.textContent = DIR_ARROW[newRes.phase.dir];
+    document.getElementById('phoneLightTitle').textContent = DIR_NAME[newRes.phase.dir] + STATUS_NAME[newRes.phase.status];
+    document.getElementById('phoneLightSub').textContent = `距路口 ${newRes.cross.dist_m} m · 航向 ${newRes.cross.in_angle}° · cidx=${newRes.cidx}`;
+    secEl.textContent = newRes.phase.sec + 's';
+    secEl.style.color = col;
+  } else {
+    dot.style.background = '#334155';
+    dot.textContent = '—';
+    document.getElementById('phoneLightTitle').textContent = '已安全抑制 / 等待新路口';
+    document.getElementById('phoneLightSub').textContent = `mode=${newRes.mode}`;
+    secEl.textContent = '--';
+    secEl.style.color = '#94a3b8';
+  }
+
+  const rs = frame.routeSync;
+  const rState = document.getElementById('phoneRouteState');
+  const rAck = document.getElementById('phoneRouteAck');
+  const bindBtn = document.getElementById('toggleBindBtn');
+  if (state.routeBound) {
+    document.getElementById('routeBindBadge').textContent = '已持久化';
+    document.getElementById('routeBindBadge').className = 'badge ok';
+    rState.className = rs.active ? 'p-green' : 'p-warn';
+    rState.textContent = rs.active
+      ? `已同步高德路线 · ${rs.pts} 点 (rev ${rs.rev})`
+      : `已清空旧路线 active=0 (${rs.reason} · rev ${rs.rev})`;
+    rAck.className = rs.active ? 'p-green' : 'p-blue';
+    rAck.textContent = rs.active
+      ? `桥接已注入高德路线 · ${rs.pts} 点 (rev ${rs.rev})`
+      : `桥接已清空旧路线 (rev ${rs.rev})`;
+    bindBtn.textContent = '更换路线同步文件（点击可测试未绑定降级）';
+    bindBtn.className = 'p-btn bound';
+  } else {
+    document.getElementById('routeBindBadge').textContent = '未绑定';
+    document.getElementById('routeBindBadge').className = 'badge amber';
+    rState.className = 'p-blue';
+    rState.textContent = '未绑定 Navigation-route.json（自动降级为路线拓扑距离+航向角匹配）';
+    rAck.textContent = '';
+    bindBtn.textContent = '选择路线同步文件 (Navigation-route.json)';
+    bindBtn.className = 'p-btn';
+  }
+
+  document.getElementById('phoneYawBadge').textContent = frame.yawStatus;
+  document.getElementById('phoneYawBadge').className = 'badge ' + (frame.yawWarn ? 'warn' : 'ok');
+  document.getElementById('phoneTopoInfo').textContent = frame.hint.upcomingLights.length > 0
+    ? `已提取路线红绿灯节点：${frame.hint.upcomingLights.length} 个 · 首灯 ${frame.hint.upcomingLights[0].distAlongRouteM}m ${DIR_NAME[frame.hint.upcomingLights[0].turnDirection]}`
+    : '路线红绿灯节点已清空（防旧路污染，安全巡航回退）';
+
+  // HUDs & Verdicts
+  drawHud('hudOld', frame, oldRes, false);
+  drawHud('hudNew', frame, newRes, true);
+  document.getElementById('oldVerdict').textContent = frame.explainOld;
+  document.getElementById('newVerdict').textContent = frame.explainNew;
+  document.getElementById('oldBadge').textContent = frame.sc === 'yawCycle' && state.yawStage === 0 ? '正常' : '痛点/误判';
+  document.getElementById('newBadge').textContent = newRes.mode;
+
+  // Map
+  drawRouteMap(frame, newRes);
+
+  // IPC JSON Previews
+  const routeObj = state.routeBound ? {
+    route_v: 1, rev: rs.rev, active: rs.active, updated_wall_ms: 1796819000000 + rs.rev, coord: 0,
+    pts: rs.active ? [1136700000, 229000000, '...', `共 ${rs.pts} 个 GCJ-02 e7 坐标点`] : [],
+  } : { note: '未绑定 Navigation-route.json，仅读取 Navigation-traffic.json' };
+  document.getElementById('routeJsonTag').textContent = state.routeBound ? `active=${rs.active} (${rs.reason})` : '未绑定';
+  document.getElementById('routeJsonPre').textContent = JSON.stringify(routeObj, null, 2);
+
+  const c0 = frame.crossings[0];
+  const trafficObj = {
+    v: 1, shared_v: state.routeBound ? 2 : 1,
+    sdk_status: 0, writer_reason: 'FRESH',
+    route_sync: ack ? { rev: ack.rev, pts: ack.pts, ok: 1 } : undefined,
+    cross: {
+      dist_m: c0.dist_m, in_angle: c0.in_angle,
+      ...(state.routeBound ? { lon_e7: Math.round(c0.lon * 1e7), lat_e7: Math.round(c0.lat * 1e7), light_type: c0.light_type, user_pref: c0.user_pref } : {}),
+      spd_limit_kph: c0.spd_limit_kph,
+      phases: c0.phases.map(p => ({ dir: p.dir, st: STATUS_NAME[p.status], sec: p.sec })),
+      ...(state.routeBound && frame.crossings.length > 1 ? {
+        nxt: frame.crossings.slice(1).map(n => ({
+          dist_m: n.dist_m, in_angle: n.in_angle, lon_e7: Math.round(n.lon * 1e7), lat_e7: Math.round(n.lat * 1e7),
+          phases: n.phases.map(p => ({ dir: p.dir, st: STATUS_NAME[p.status], sec: p.sec })),
+        })),
+      } : {}),
+    },
+    PilotRouteMatch: `up_tl=${frame.hint.upcomingLights.length} cross_d=${newRes.cross ? newRes.cross.dist_m : -1} cross_ang=${newRes.cross ? newRes.cross.in_angle : -1} cidx=${newRes.cidx} mode=${newRes.mode}`,
+  };
+  document.getElementById('trafficJsonTag').textContent = state.routeBound ? 'shared_v=2 · 含坐标与 nxt[]' : 'shared_v=1 兼容模式';
+  document.getElementById('trafficJsonPre').textContent = JSON.stringify(trafficObj, null, 2);
+}
+
+// ===================== Events =====================
+function stopPlay() {
+  state.playing = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  document.getElementById('playBtn').textContent = '▶ 自动行驶演示';
+}
+
+document.querySelectorAll('.sc-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopPlay();
+    document.querySelectorAll('.sc-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.sc = btn.dataset.sc;
+    state.posM = 0;
+    state.yawStage = 0;
+    state.rev += 10;
+    renderAll();
+  });
+});
+
+document.getElementById('posSlider').addEventListener('input', e => {
+  stopPlay();
+  if (state.sc === 'yawCycle') state.yawStage = Number(e.target.value);
+  else state.posM = Number(e.target.value);
+  renderAll();
+});
+
+document.getElementById('toggleBindBtn').addEventListener('click', () => {
+  state.routeBound = !state.routeBound;
+  renderAll();
+});
+
+document.getElementById('stepYawBtn').addEventListener('click', () => {
+  stopPlay();
+  state.yawStage = (state.yawStage + 1) % 5;
+  renderAll();
+});
+
+document.querySelectorAll('.tl-step').forEach(el => {
+  el.addEventListener('click', () => {
+    stopPlay();
+    state.yawStage = Number(el.dataset.stage);
+    renderAll();
+  });
+});
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  if (state.playing) { stopPlay(); return; }
+  state.playing = true;
+  document.getElementById('playBtn').textContent = '⏸ 暂停演示';
+  state.timer = setInterval(() => {
+    const f = buildFrame();
+    if (state.sc === 'yawCycle') {
+      state.yawStage = (state.yawStage + 1) % 5;
+    } else {
+      state.posM += 15;
+      if (state.posM > f.sliderMax) state.posM = 0;
+    }
+    renderAll();
+  }, state.sc === 'yawCycle' ? 1400 : 350);
+});
+
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Navigation 主模块",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {
+    "@amap/amap_lbs_common": ">=1.2.2",
+    "@amap/amap_lbs_location": ">=1.2.2",
+    "@amap/amap_lbs_navi": ">=2.2.3",
+    "@amap/amap_lbs_search": "11.2.1"
+  },
+  "devDependencies": {},
+  "dynamicDependencies": {}
+}

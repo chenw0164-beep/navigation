@@ -1,0 +1,32 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Navigation 导航投屏"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Navigation 导航投屏"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Navigation"
+    },
+    {
+      "name": "perm_bluetooth",
+      "value": "连接导航屏需要蓝牙"
+    },
+    {
+      "name": "perm_background",
+      "value": "导航中需要保持后台运行"
+    },
+    {
+      "name": "perm_screen",
+      "value": "用于识别高德导航画面，把导航信息转发到蓝牙导航屏"
+    },
+    {
+      "name": "perm_location",
+      "value": "用于通过 GPS 获取实时车速并显示到导航屏"
+    }
+  ]
+}

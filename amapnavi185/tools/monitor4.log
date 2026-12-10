@@ -1,0 +1,17 @@
+[BLE] app connected
+[BLE] mtu=517
+[LCD] bands=45 (+15) timeouts=0 ui=19ms
+  v=2 ts=1 clock=10:30 nav=1 arrived=0 act=3 next_m=-1 dist_m=350 time_s=120 eta=10:32 spd=25 tl=-1/-1 lim=60/120 cam=-1/-1 lane_n=0 road=测试路 next=-
+[PLATE] limit lim=60 camD=-1
+[LCD] bands=60 (+15) timeouts=0 ui=10ms
+  v=2 ts=1 clock=10:30 nav=1 arrived=0 act=3 next_m=-1 dist_m=350 time_s=120 eta=10:32 spd=25 tl=-1/-1 lim=60/120 cam=1/200 lane_n=0 road=测试路 next=-
+[PLATE] camera lim=60 camD=200
+[LCD] bands=75 (+15) timeouts=0 ui=10ms
+[BLE] link lost -> standby
+[BLE] disconnected (reason=531), re-advertising
+[LCD] bands=105 (+30) timeouts=0 ui=2ms
+[LCD] bands=105 (+0) timeouts=0 ui=2ms
+[LCD] bands=105 (+0) timeouts=0 ui=2ms
+[LCD] bands=105 (+0) timeouts=0 ui=2ms
+[LCD] bands=105 (+0) timeouts=0 ui=2ms
+[LCD] bands=105 (+0) timeouts=0 ui=2ms

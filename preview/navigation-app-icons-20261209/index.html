@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Navigation · 立体 3D 导航 APP 图标选型预览</title>
+<style>
+  :root {
+    --bg: #090d16;
+    --panel: rgba(18, 25, 39, 0.88);
+    --panel-border: rgba(148, 163, 184, 0.16);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --gold: #ffc400;
+    --green: #34d399;
+    --radius-icon: 22.5%;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(920px 540px at 14% -8%, rgba(56, 189, 248, 0.14), transparent 62%),
+      radial-gradient(760px 480px at 88% 8%, rgba(255, 196, 0, 0.10), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 24px 36px;
+  }
+
+  .wrap { max-width: 1380px; margin: 0 auto; }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 22px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 20px;
+    backdrop-filter: blur(14px);
+    margin-bottom: 20px;
+  }
+  .title-block h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+  }
+  .title-block p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(15, 23, 42, 0.85);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+  }
+  .ctrl-label {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 8px 0 6px;
+    user-select: none;
+  }
+  .ctrl-btn {
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .ctrl-btn:hover { color: #fff; background: rgba(255,255,255,0.06); }
+  .ctrl-btn.active {
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(14, 165, 233, 0.35);
+  }
+
+  /* Main layout */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 338px;
+    gap: 22px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* 6-card Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 540px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    position: relative;
+    background: var(--panel);
+    border: 1.5px solid var(--panel-border);
+    border-radius: 22px;
+    padding: 18px 16px 16px;
+    cursor: pointer;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    overflow: hidden;
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(125, 211, 252, 0.45);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42);
+  }
+  .card.selected {
+    border-color: var(--gold);
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96));
+    box-shadow: 0 0 0 1px rgba(255, 196, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.52);
+  }
+
+  .card-top {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .badge-num {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    letter-spacing: 0.4px;
+  }
+  .card.selected .badge-num {
+    background: linear-gradient(135deg, #ffc400, #f59e0b);
+    color: #111827;
+  }
+  .badge-pick {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--gold);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+  .card.selected .badge-pick { opacity: 1; }
+
+  .stage {
+    width: 158px;
+    height: 158px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 28px;
+    background: radial-gradient(circle at 50% 35%, rgba(255,255,255,0.06), rgba(0,0,0,0.22));
+    margin-bottom: 14px;
+    perspective: 700px;
+  }
+  body.wp-light .stage {
+    background: radial-gradient(circle at 50% 35%, #ffffff, #dbeafe);
+  }
+  body.wp-aurora .stage {
+    background: radial-gradient(circle at 30% 20%, #1e3a8a, #0f172a);
+  }
+  body.wp-sunset .stage {
+    background: radial-gradient(circle at 50% 25%, #7c2d12, #1e1b4b);
+  }
+
+  .hero-icon {
+    width: 132px;
+    height: 132px;
+    border-radius: var(--radius-icon);
+    overflow: hidden;
+    box-shadow:
+      0 14px 28px rgba(0, 0, 0, 0.55),
+      0 2px 6px rgba(0, 0, 0, 0.4),
+      inset 0 1px 1px rgba(255, 255, 255, 0.25);
+    transition: transform 0.18s ease, border-radius 0.22s ease;
+    position: relative;
+  }
+  .hero-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.28), inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+  .hero-icon img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-bottom: 5px;
+  }
+  .card-desc {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+    min-height: 36px;
+    margin-bottom: 10px;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+  .tag {
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(148, 163, 184, 0.12);
+    color: #cbd5e1;
+  }
+  .sizes-row {
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 14px;
+    padding-top: 11px;
+    border-top: 1px solid rgba(148, 163, 184, 0.12);
+  }
+  .size-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .size-item img {
+    border-radius: var(--radius-icon);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    display: block;
+    transition: border-radius 0.22s ease;
+  }
+
+  /* Shape modes */
+  body.shape-circle { --radius-icon: 50%; }
+  body.shape-square { --radius-icon: 6px; }
+
+  /* Right Sidebar: Phone Mockup + Compare */
+  .sidebar {
+    position: sticky;
+    top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .phone-panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 22px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .panel-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .panel-head h2 { font-size: 14px; font-weight: 700; }
+  .panel-head span { font-size: 11px; color: var(--gold); font-weight: 600; }
+
+  .phone {
+    width: 286px;
+    border-radius: 38px;
+    padding: 10px;
+    background: linear-gradient(145deg, #334155, #0f172a 45%, #1e293b);
+    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255,255,255,0.22);
+  }
+  .phone-screen {
+    border-radius: 30px;
+    padding: 12px 14px 14px;
+    min-height: 416px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 20% 18%, rgba(56, 189, 248, 0.32), transparent 52%),
+      radial-gradient(circle at 82% 76%, rgba(168, 85, 247, 0.26), transparent 55%),
+      linear-gradient(165deg, #0b1224, #111c36 52%, #0a101d);
+    color: #fff;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+  body.wp-aurora .phone-screen {
+    background:
+      radial-gradient(circle at 25% 22%, rgba(52, 211, 153, 0.42), transparent 55%),
+      radial-gradient(circle at 75% 30%, rgba(56, 189, 248, 0.45), transparent 56%),
+      linear-gradient(170deg, #082f49, #1e3a8a 58%, #0f172a);
+  }
+  body.wp-light .phone-screen {
+    background:
+      radial-gradient(circle at 20% 15%, rgba(186, 230, 253, 0.9), transparent 55%),
+      radial-gradient(circle at 85% 80%, rgba(254, 243, 199, 0.85), transparent 55%),
+      linear-gradient(168deg, #eff6ff, #dbeafe 55%, #e2e8f0);
+    color: #0f172a;
+  }
+  body.wp-sunset .phone-screen {
+    background:
+      radial-gradient(circle at 75% 20%, rgba(251, 146, 60, 0.5), transparent 52%),
+      radial-gradient(circle at 20% 80%, rgba(236, 72, 153, 0.32), transparent 55%),
+      linear-gradient(165deg, #2e1065, #581c87 48%, #7c2d12);
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0 4px;
+    margin-bottom: 12px;
+    opacity: 0.92;
+  }
+  .camera-pill {
+    width: 44px;
+    height: 12px;
+    border-radius: 999px;
+    background: #020617;
+  }
+
+  .widget-clock {
+    padding: 10px 12px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.11);
+    backdrop-filter: blur(12px);
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  body.wp-light .widget-clock {
+    background: rgba(255, 255, 255, 0.68);
+  }
+  .widget-clock .time { font-size: 24px; font-weight: 700; letter-spacing: 0.5px; }
+  .widget-clock .sub { font-size: 10.5px; opacity: 0.78; margin-top: 2px; }
+  .widget-clock .weather { text-align: right; font-size: 11px; opacity: 0.85; }
+
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px 10px;
+    margin-bottom: 18px;
+  }
+  .app-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .app-tile {
+    width: 50px;
+    height: 50px;
+    border-radius: var(--radius-icon);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.34);
+    transition: border-radius 0.22s ease, transform 0.2s ease;
+    position: relative;
+  }
+  .app-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .app-cell.featured .app-tile {
+    box-shadow: 0 0 0 2px rgba(255, 196, 0, 0.88), 0 8px 20px rgba(0, 0, 0, 0.48);
+    transform: scale(1.04);
+  }
+  .app-name {
+    font-size: 10px;
+    font-weight: 500;
+    text-align: center;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  }
+  body.wp-light .app-name { text-shadow: none; font-weight: 600; }
+  .app-cell.featured .app-name { font-weight: 700; color: #ffe066; }
+  body.wp-light .app-cell.featured .app-name { color: #b45309; }
+
+  .dock {
+    display: flex;
+    justify-content: space-around;
+    padding: 9px 10px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(14px);
+  }
+  body.wp-light .dock { background: rgba(255, 255, 255, 0.65); }
+  .dock .app-tile { width: 44px; height: 44px; }
+
+  /* Old vs New comparison card */
+  .compare-panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 22px;
+    padding: 16px;
+  }
+  .compare-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .cmp-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 12px 8px;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+  }
+  .cmp-box img {
+    width: 72px;
+    height: 72px;
+    border-radius: var(--radius-icon);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    transition: border-radius 0.22s ease;
+  }
+  .cmp-label { font-size: 11px; color: var(--muted); }
+  .cmp-box.new-box { border-color: rgba(255, 196, 0, 0.42); }
+  .cmp-box.new-box .cmp-label { color: var(--gold); font-weight: 700; }
+  .cmp-arrow { font-size: 18px; color: var(--gold); font-weight: 700; }
+  .pick-hint {
+    margin-top: 12px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #cbd5e1;
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 12px;
+    padding: 9px 11px;
+  }
+  .pick-hint strong { color: var(--gold); }
+</style>
+</head>
+<body class="wp-dark shape-squircle">
+<div class="wrap">
+  <header>
+    <div class="title-block">
+      <h1>Navigation · 立体 3D 导航图标选型预览 <span class="pill">6 套 1024×1024 高清方案</span></h1>
+      <p>点击任意方案卡片，可在右侧实时查看鸿蒙桌面（暗色 / 浅色壁纸）与旧版图标升级对比；全部本地离线可运行。</p>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group" id="shapeGroup">
+        <span class="ctrl-label">裁切</span>
+        <button class="ctrl-btn active" data-shape="squircle">鸿蒙圆角</button>
+        <button class="ctrl-btn" data-shape="circle">圆形</button>
+        <button class="ctrl-btn" data-shape="square">完整原图</button>
+      </div>
+      <div class="ctrl-group" id="wpGroup">
+        <span class="ctrl-label">壁纸</span>
+        <button class="ctrl-btn active" data-wp="dark">暗夜</button>
+        <button class="ctrl-btn" data-wp="aurora">极光蓝</button>
+        <button class="ctrl-btn" data-wp="light">浅色晴空</button>
+        <button class="ctrl-btn" data-wp="sunset">暮色</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main class="grid" id="iconGrid"></main>
+
+    <aside class="sidebar">
+      <section class="phone-panel">
+        <div class="panel-head">
+          <h2>鸿蒙桌面实时效果</h2>
+          <span id="selectedTag">当前：方案 1</span>
+        </div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div>
+              <div class="status-bar">
+                <span>20:58</span>
+                <div class="camera-pill"></div>
+                <span>5G · 92%</span>
+              </div>
+              <div class="widget-clock">
+                <div>
+                  <div class="time">20:58</div>
+                  <div class="sub">12月9日 星期三</div>
+                </div>
+                <div class="weather">
+                  <div>晴 · 22°</div>
+                  <div style="opacity:.7">蓝牙 HUD 已就绪</div>
+                </div>
+              </div>
+              <div class="app-grid">
+                <div class="app-cell featured">
+                  <div class="app-tile"><img id="phoneFeaturedIcon" src="./icons/icon-1.png" alt="Navigation" /></div>
+                  <div class="app-name">Navigation</div>
+                </div>
+                <div class="app-cell">
+                  <div class="app-tile" style="background:linear-gradient(135deg,#22c55e,#15803d)">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect x="7" y="2.5" width="10" height="19" rx="5" fill="#0f172a"/><circle cx="12" cy="7" r="2.2" fill="#ef4444"/><circle cx="12" cy="12" r="2.2" fill="#f59e0b"/><circle cx="12" cy="17" r="2.2" fill="#4ade80"/></svg>
+                  </div>
+                  <div class="app-name">红绿灯领航</div>
+                </div>
+                <div class="app-cell">
+                  <div class="app-tile" style="background:linear-gradient(135deg,#38bdf8,#1d4ed8)">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 3L19.5 20L12 16.2L4.5 20L12 3Z" fill="#fff"/></svg>
+                  </div>
+                  <div class="app-name">地图</div>
+                </div>
+                <div class="app-cell">
+                  <div class="app-tile" style="background:linear-gradient(135deg,#64748b,#334155)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.5" stroke="#fff" stroke-width="2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+                  </div>
+                  <div class="app-name">设置</div>
+                </div>
+                <div class="app-cell">
+                  <div class="app-tile" style="background:linear-gradient(135deg,#f97316,#ea580c)">
+                    <svg width="25" height="25" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="5" fill="#fef08a"/></svg>
+                  </div>
+                  <div class="app-name">天气</div>
+                </div>
+                <div class="app-cell">
+                  <div class="app-tile" style="background:linear-gradient(135deg,#ec4899,#be185d)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M9 18V6l10-2v12" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.2" fill="#fff"/><circle cx="17" cy="16" r="2.2" fill="#fff"/></svg>
+                  </div>
+                  <div class="app-name">音乐</div>
+                </div>
+                <div class="app-cell">
+                  <div class="app-tile" style="background:linear-gradient(135deg,#0f172a,#334155)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="#fff" stroke-width="2"/><path d="M12 7.5V12l3 2" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/></svg>
+                  </div>
+                  <div class="app-name">时钟</div>
+                </div>
+                <div class="app-cell">
+                  <div class="app-tile" style="background:linear-gradient(135deg,#3b82f6,#1e40af)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="12" rx="2.5" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="3" stroke="#fff" stroke-width="2"/></svg>
+                  </div>
+                  <div class="app-name">相机</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock">
+              <div class="app-tile" style="background:linear-gradient(135deg,#22c55e,#16a34a)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.1.36 2.3.55 3.6.55a1 1 0 011 1V20a1 1 0 01-1 1C10.6 21 3 13.4 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.55 3.6a1 1 0 01-.24 1L6.6 10.8z"/></svg>
+              </div>
+              <div class="app-tile" style="background:linear-gradient(135deg,#38bdf8,#0284c7)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M4 5h16a2 2 0 012 2v9a2 2 0 01-2 2H9l-5 3v-3H4a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
+              </div>
+              <div class="app-tile"><img id="dockIcon" src="./icons/icon-1.png" alt="Navigation dock" /></div>
+              <div class="app-tile" style="background:linear-gradient(135deg,#f59e0b,#d97706)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a12 12 0 010 16M4 12h16"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="compare-panel">
+        <div class="panel-head" style="margin-bottom:4px;">
+          <h2>旧版 vs 选中方案</h2>
+          <span id="compareName">方案 1 · 黑曜金雕</span>
+        </div>
+        <div class="compare-row">
+          <div class="cmp-box">
+            <img src="./icons/icon-old.png" alt="旧图标" />
+            <div class="cmp-label">当前旧图标</div>
+          </div>
+          <div class="cmp-arrow">→</div>
+          <div class="cmp-box new-box">
+            <img id="compareNewIcon" src="./icons/icon-1.png" alt="新图标" />
+            <div class="cmp-label" id="compareBadge">方案 1</div>
+          </div>
+        </div>
+        <div class="pick-hint" id="pickHint">
+          已预览 <strong>方案 1（黑曜金雕 HUD）</strong>。选定后直接告诉我「选方案 X」（也可以说“按方案 X 再微调颜色/光感”），我立即替换打包并安装到手机。
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+  const ICONS = [
+    {
+      id: 1,
+      file: './icons/icon-1.png',
+      short: '黑曜金雕 HUD',
+      title: '方案 1 · 黑曜金雕 HUD 导航标',
+      desc: '拉丝暗钛表环 + 顶部绿转琥珀进度光弧（呼应 1.75″ 圆屏 HUD）+ 立体切面香槟金导航箭。',
+      tags: ['1.75″ 圆屏呼应', '金属拉丝', '旗舰沉稳']
+    },
+    {
+      id: 2,
+      file: './icons/icon-2.png',
+      short: '极光蓝玻',
+      title: '方案 2 · 极光蓝玻晶体箭',
+      desc: '深海蓝渐变空间 + 透视流光弯道丝带 + 立体磨砂水晶玻璃导航箭，鸿蒙旗舰液态玻璃风。',
+      tags: ['液态玻璃', '明快通透', '浅色壁纸极佳']
+    },
+    {
+      id: 3,
+      file: './icons/icon-3.png',
+      short: '智驾红绿灯',
+      title: '方案 3 · 智驾三色红绿灯导航',
+      desc: '拉丝银翼 3D 导航箭悬浮于流光道路与三颗晶莹红/黄/绿立体灯珠之上，直击红绿灯领航特色。',
+      tags: ['红绿灯特色', '三色晶体', '辨识度极高']
+    },
+    {
+      id: 4,
+      file: './icons/icon-4.png',
+      short: '钛金罗盘',
+      title: '方案 4 · 钛金罗盘立体表盘',
+      desc: '同心微雕暗黑金属表盘 + 拉丝钛金外圈与冷青光环 + 火焰红/银双色 3D 菱形指南磁针。',
+      tags: ['机车仪表风', '硬核机械感', '强纵深立体']
+    },
+    {
+      id: 5,
+      file: './icons/icon-5.png',
+      short: '3D 立体路网',
+      title: '方案 5 · 3D 立体路网光轨标',
+      desc: '暗夜立体微缩城市街区 + 发光翠绿青色高架导引光轨 + 琥珀金折纸感悬浮定位箭。',
+      tags: ['实景地图感', '导航一目了然', '高对比活力']
+    },
+    {
+      id: 6,
+      file: './icons/icon-6.png',
+      short: '未来双层光箭',
+      title: '方案 6 · 未来座舱双层冰蓝金芯',
+      desc: '深黑内凹圆槽 + 冰蓝透明水晶 V 翼外壳嵌套熔金内芯立体箭，极简新能源座舱 HUD 气质。',
+      tags: ['新能源座舱', '冰蓝×熔金', '小图标极锋利']
+    }
+  ];
+
+  let selectedId = 1;
+  const grid = document.getElementById('iconGrid');
+  const phoneFeatured = document.getElementById('phoneFeaturedIcon');
+  const dockIcon = document.getElementById('dockIcon');
+  const compareNew = document.getElementById('compareNewIcon');
+  const selectedTag = document.getElementById('selectedTag');
+  const compareName = document.getElementById('compareName');
+  const compareBadge = document.getElementById('compareBadge');
+  const pickHint = document.getElementById('pickHint');
+
+  function renderCards() {
+    grid.innerHTML = '';
+    for (const item of ICONS) {
+      const card = document.createElement('article');
+      card.className = 'card' + (item.id === selectedId ? ' selected' : '');
+      card.dataset.id = String(item.id);
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="badge-num">方案 ${item.id}</span>
+          <span class="badge-pick">● 桌面预览中</span>
+        </div>
+        <div class="stage">
+          <div class="hero-icon">
+            <img src="${item.file}" alt="${item.title}" />
+          </div>
+        </div>
+        <div class="card-title">${item.title}</div>
+        <div class="card-desc">${item.desc}</div>
+        <div class="tags">${item.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+        <div class="sizes-row">
+          <div class="size-item"><img src="${item.file}" width="52" height="52" alt="52px" /><span>桌面 52px</span></div>
+          <div class="size-item"><img src="${item.file}" width="36" height="36" alt="36px" /><span>列表 36px</span></div>
+          <div class="size-item"><img src="${item.file}" width="22" height="22" alt="22px" /><span>通知 22px</span></div>
+        </div>
+      `;
+
+      // Subtle 3D tilt on pointer move
+      const hero = card.querySelector('.hero-icon');
+      card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        hero.style.transform = `rotateY(${(x * 16).toFixed(1)}deg) rotateX(${(-y * 16).toFixed(1)}deg) scale(1.04)`;
+      });
+      card.addEventListener('mouseleave', () => {
+        hero.style.transform = '';
+      });
+      card.addEventListener('click', () => selectIcon(item.id));
+      grid.appendChild(card);
+    }
+  }
+
+  function selectIcon(id) {
+    selectedId = id;
+    const item = ICONS.find(x => x.id === id) || ICONS[0];
+    document.querySelectorAll('.card').forEach(el => {
+      el.classList.toggle('selected', Number(el.dataset.id) === id);
+    });
+    phoneFeatured.src = item.file;
+    dockIcon.src = item.file;
+    compareNew.src = item.file;
+    selectedTag.textContent = `当前：方案 ${item.id}`;
+    compareName.textContent = `方案 ${item.id} · ${item.short}`;
+    compareBadge.textContent = `方案 ${item.id}`;
+    pickHint.innerHTML = `已预览 <strong>方案 ${item.id}（${item.short}）</strong>。选定后直接告诉我「选方案 ${item.id}」（也可说明微调方向），我立即替换打包并安装到手机。`;
+  }
+
+  document.getElementById('shapeGroup').addEventListener('click', (e) => {
+    const btn = e.target.closest('.ctrl-btn');
+    if (!btn) return;
+    document.querySelectorAll('#shapeGroup .ctrl-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.body.classList.remove('shape-squircle', 'shape-circle', 'shape-square');
+    document.body.classList.add('shape-' + btn.dataset.shape);
+  });
+
+  document.getElementById('wpGroup').addEventListener('click', (e) => {
+    const btn = e.target.closest('.ctrl-btn');
+    if (!btn) return;
+    document.querySelectorAll('#wpGroup .ctrl-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.body.classList.remove('wp-dark', 'wp-aurora', 'wp-light', 'wp-sunset');
+    document.body.classList.add('wp-' + btn.dataset.wp);
+  });
+
+  renderCards();
+  selectIcon(1);
+</script>
+</body>
+</html>

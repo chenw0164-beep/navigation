@@ -1,0 +1,440 @@
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=5ms flush=26390us frames=0/5s heap=216440 psram=7462060
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (14) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+[BLE] adv start=1 isAdvertising=1 name=NaviRelay-21 mtu=517 addr=10:20:ba:xx:xx:xx
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+[BLE] adv start=1 isAdvertising=1 name=NaviRelay-21 mtu=517 addr=10:20:ba:xx:xx:xx
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+[BLE] adv start=1 isAdvertising=1 name=NaviRelay-21 mtu=517 addr=10:20:ba:xx:xx:xx
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+ESP-ROM:esp32s3-20210327
+
+Build:Mar 27 2021
+
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+
+SPIWP:0xee
+
+mode:DIO, clock div:1
+
+load:0x3fce2820,len:0x10cc
+
+load:0x403c8700,len:0xc2c
+
+load:0x403cb700,len:0x30c0
+
+entry 0x403c88b8
+
+E (15) task_wdt: esp_task_wdt_init(517): TWDT already initialized
+
+
+
+==== Navigation receiver v1.4.4 (ESP32-S3 1.85" 360x360) ====
+[SYS] reset reason: POWERON(上电/断电恢复)
+chip=ESP32-S3 cores=2 psram=8388608 flash=16MB
+[LCD] ST7701S init ...
+
+[LCD] RGB ready 480x480 fb=0x3c1a1360 psram=1
+[FB] 双缓冲 0x3c1a1360 / 0x3c211b80
+[LCD] display ready, panel 480x480 ui 360x360
+[BLE] adv start=1 isAdvertising=1 name=NaviRelay-21 mtu=517 addr=10:20:ba:xx:xx:xx
+[LCD] bands=0 (+0) timeouts=0 ui=15ms flush=26740us frames=0/5s heap=216576 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=15ms flush=26740us frames=0/5s heap=216576 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=15ms flush=26740us frames=0/5s heap=216576 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=15ms flush=26740us frames=0/5s heap=216576 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=15ms flush=26740us frames=0/5s heap=216576 psram=7462060
+[LCD] bands=0 (+0) timeouts=0 ui=15ms flush=26740us frames=0/5s heap=216576 psram=7462060

@@ -1,0 +1,25 @@
+  v=2 ts=1794017804389 clock=10:16 nav=1 arrived=0 act=5 next_m=27 dist_m=38407 time_s=3944 eta=11:22 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=3 road=环莞快速路 next=南环立交桥
+  v=2 ts=1794017805635 clock=10:16 nav=1 arrived=0 act=4 next_m=486 dist_m=38235 time_s=3924 eta=11:22 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=3 road=南环立交桥 next=南环立交桥
+[LCD] bands=7425 (+135) timeouts=0 ui=2ms
+  v=2 ts=1794017806722 clock=10:16 nav=1 arrived=0 act=4 next_m=353 dist_m=38102 time_s=3912 eta=11:21 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=南环立交桥 next=南环立交桥
+  v=2 ts=1794017807641 clock=10:16 nav=1 arrived=0 act=4 next_m=220 dist_m=37969 time_s=3900 eta=11:21 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=南环立交桥 next=南环立交桥
+[UI] brightness 40%
+  v=2 ts=1794017809367 clock=10:16 nav=1 arrived=0 act=4 next_m=87 dist_m=37836 time_s=3888 eta=11:21 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=南环立交桥 next=南环立交桥
+  v=2 ts=1794017810382 clock=10:16 nav=1 arrived=0 act=5 next_m=6447 dist_m=37609 time_s=3875 eta=11:21 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+[LCD] bands=7605 (+180) timeouts=0 ui=2ms
+[UI] brightness 20%
+  v=2 ts=1794017811406 clock=10:16 nav=1 arrived=0 act=5 next_m=6315 dist_m=37477 time_s=3865 eta=11:21 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+  v=2 ts=1794017813346 clock=10:16 nav=1 arrived=0 act=5 next_m=6183 dist_m=37345 time_s=3853 eta=11:21 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+  v=2 ts=1794017814398 clock=10:16 nav=1 arrived=0 act=5 next_m=5917 dist_m=37079 time_s=3829 eta=11:20 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+[UI] brightness 15%
+  v=2 ts=1794017815395 clock=10:16 nav=1 arrived=0 act=5 next_m=5784 dist_m=36946 time_s=3817 eta=11:20 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+[LCD] bands=7710 (+105) timeouts=0 ui=32ms
+  v=2 ts=1794017816415 clock=10:16 nav=1 arrived=0 act=5 next_m=5651 dist_m=36813 time_s=3805 eta=11:20 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+  v=2 ts=1794017818363 clock=10:16 nav=1 arrived=0 act=5 next_m=5517 dist_m=36679 time_s=3791 eta=11:20 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+  v=2 ts=1794017819455 clock=10:16 nav=1 arrived=0 act=5 next_m=5251 dist_m=36413 time_s=3764 eta=11:19 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+  v=2 ts=1794017820400 clock=10:17 nav=1 arrived=0 act=5 next_m=5118 dist_m=36280 time_s=3738 eta=11:19 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+[LCD] bands=7815 (+105) timeouts=0 ui=32ms
+  v=2 ts=1794017821441 clock=10:17 nav=1 arrived=0 act=5 next_m=4984 dist_m=36146 time_s=3725 eta=11:19 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+[UI] brightness 100%
+  v=2 ts=1794017823383 clock=10:17 nav=1 arrived=0 act=5 next_m=4851 dist_m=36013 time_s=3713 eta=11:18 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路
+  v=2 ts=1794017824389 clock=10:17 nav=1 arrived=0 act=5 next_m=4585 dist_m=35747 time_s=3697 eta=11:18 spd=-1 tl=-1/-1 lim=20/162 cam=3/14154 lane_n=0 road=环城南路 next=环城南路辅路

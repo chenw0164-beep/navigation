@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Navigation 1.5.11 超速红圈 1.15× 平方缓升 Web 预览</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23080d14' stroke='%23ff3b4e' stroke-width='4'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #070e18;
+      --panel: #101c2d;
+      --panel2: #0b1422;
+      --border: #223855;
+      --text: #eef4fc;
+      --muted: #93a9c4;
+      --accent: #4da3ff;
+      --green: #45df8a;
+      --amber: #ffc857;
+      --red: #ff5566;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 0%, #152842 0%, var(--bg) 56%);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    }
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 18px 18px 36px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 1.6px;
+      color: #79b8ff;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    h1 { margin: 4px 0 6px; font-size: 22px; line-height: 1.25; }
+    .subtitle { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid #2e4b70; background: #13253e; color: #a9d0ff;
+    }
+    .pill.ok { border-color: #276e4e; background: #103326; color: #6ef0b0; }
+    .pill.red { border-color: #7e2636; background: #36121b; color: #ff8e9b; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 368px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 15px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.35);
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 15.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .hud-compare {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start;
+    }
+    @media (max-width: 820px) { .hud-compare { grid-template-columns: 1fr; } }
+    .hud-col {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      padding: 13px 12px 14px; border-radius: 16px;
+      background: var(--panel2); border: 1px solid #1d314b;
+    }
+    .hud-col.featured {
+      border-color: #2d6ca8;
+      background: linear-gradient(180deg, #0f1f36 0%, #0b1422 100%);
+      box-shadow: inset 0 0 0 1px rgba(77,163,255,.18);
+    }
+    .hud-title {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; font-size: 13.5px; font-weight: 700;
+    }
+    .tag {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      background: #1d3048; color: #a9c4e2;
+    }
+    .tag.new { background: #123c2b; color: #6df2b2; border: 1px solid #247855; }
+    .tag.warn { background: #461722; color: #ff8e9b; border: 1px solid #8c2a3e; }
+    .bezel {
+      position: relative; width: 380px; max-width: 100%; aspect-ratio: 1 / 1;
+      border-radius: 50%; padding: 12px;
+      background: radial-gradient(circle at 30% 25%, #2a3444 0%, #10151e 55%, #070a0f 100%);
+      box-shadow: 0 16px 36px rgba(0,0,0,.62), inset 0 1px 2px rgba(255,255,255,.16), inset 0 -3px 8px rgba(0,0,0,.8);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .bezel canvas {
+      width: 100%; height: 100%; border-radius: 50%; display: block; background: #04070c;
+    }
+    .metrics {
+      width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    }
+    .metric {
+      background: rgba(16,29,48,.82); border: 1px solid #1e334f; border-radius: 10px;
+      padding: 6px 8px; text-align: center;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 13.5px; font-weight: 700; font-family: Consolas, monospace; margin-top: 2px; }
+    .filmstrip {
+      margin-top: 14px;
+      background: var(--panel2);
+      border: 1px solid #1d314b;
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .filmstrip-head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 10px; font-size: 13px; font-weight: 700;
+    }
+    .strip-grid {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px;
+    }
+    @media (max-width: 720px) { .strip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .strip-item {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 8px 6px; border-radius: 12px; background: #0d1828; border: 1px solid #1c314d;
+      cursor: pointer; transition: .14s ease;
+    }
+    .strip-item:hover { border-color: #4da3ff; background: #12233b; }
+    .strip-item.active { border-color: #ff6b7b; box-shadow: 0 0 0 1px rgba(255,107,123,.4); }
+    .strip-item canvas { width: 100%; max-width: 116px; aspect-ratio: 1 / 1; border-radius: 50%; display: block; }
+    .strip-item .lbl { font-size: 12px; font-weight: 700; }
+    .strip-item .sub { font-size: 10.5px; color: var(--muted); font-family: Consolas, monospace; }
+
+    .ctrl-group {
+      padding: 11px 12px; border-radius: 12px; background: var(--panel2);
+      border: 1px solid #1d314b; margin-bottom: 10px;
+    }
+    .ctrl-group:last-child { margin-bottom: 0; }
+    .ctrl-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; font-weight: 700; color: #cfe1f7; margin-bottom: 8px;
+    }
+    .ctrl-label span.val { color: var(--amber); font-family: Consolas, monospace; font-weight: 700; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    button.seg {
+      flex: 1 1 auto; border: 1px solid #2a4263; background: #15253c; color: #d6e4f5;
+      border-radius: 9px; padding: 6px 8px; font: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: .14s ease;
+    }
+    button.seg:hover { background: #1d3352; }
+    button.seg.active {
+      background: #1f5aa8; border-color: #63b0ff; color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(99,176,255,.35);
+    }
+    button.seg.red.active { background: #9b2232; border-color: #ff6677; }
+    button.seg.green.active { background: #146c43; border-color: #4be086; }
+    input[type="range"] { width: 100%; accent-color: #ff5566; cursor: pointer; }
+    .curve-box {
+      background: #08101c; border: 1px solid #1d314b; border-radius: 10px; padding: 8px;
+    }
+    .curve-box canvas { width: 100%; height: 154px; display: block; }
+    .legend {
+      display: flex; gap: 14px; font-size: 11px; color: var(--muted); margin-top: 6px; flex-wrap: wrap;
+    }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    code {
+      background: #162942; color: #8fd0ff; padding: 1px 5px; border-radius: 4px; font-size: 11.5px;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="header">
+    <div>
+      <div class="eyebrow">Navigation · 1.75″ 466×466 AMOLED HUD · 1.5.11 超速红圈 1.15× 平方缓升预览</div>
+      <h1>超速红圈实机仿真：旧版 1.20× 线性 vs 新版 1.15× 平方缓升（从极淡到最亮）</h1>
+      <p class="subtitle">
+        严格按固件 <code>cruise_policy.h</code> 与 <code>fb_gfx.cpp</code> <code>blendEdgePixel()</code> 逐像素 1:1 仿真；刚超限速（<code>1.01×~1.05×</code>）仅极淡微红、车速保持白色，接近 <code>1.10×</code> 开始明显提示，<code>1.15×</code> 达到最亮深红。
+      </p>
+    </div>
+    <div class="pill-row">
+      <span class="pill ok">1.00× 起极淡 → 1.15× 最亮</span>
+      <span class="pill ok">车速 ≥1.10× 才标红（轻超保持白色）</span>
+      <span class="pill red">导航页 / 巡航页共用</span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card">
+      <h2>
+        <span>实时并排对比（左：旧版 1.5.10 线性 · 右：新版 1.5.11 平方缓升）</span>
+        <span class="tag new" id="ratioBadge">限速 60 · 当前 63 km/h（1.05×）</span>
+      </h2>
+      <div class="hud-compare">
+        <div class="hud-col">
+          <div class="hud-title">
+            <span>旧版 1.5.10（线性 1.20×）</span>
+            <span class="tag warn" id="oldStateTag">刚超就偏红</span>
+          </div>
+          <div class="bezel">
+            <canvas id="hudOld" width="466" height="466"></canvas>
+          </div>
+          <div class="metrics">
+            <div class="metric"><div class="k">红圈亮度</div><div class="v" id="oldInt">0 / 255</div></div>
+            <div class="metric"><div class="k">车速标红</div><div class="v" id="oldSpdCol">白色</div></div>
+            <div class="metric"><div class="k">呼吸脉动</div><div class="v" id="oldPulse">关闭</div></div>
+          </div>
+        </div>
+
+        <div class="hud-col featured">
+          <div class="hud-title">
+            <span>新版 1.5.11（1.15× 平方缓升）</span>
+            <span class="tag new" id="newStateTag">柔和渐进</span>
+          </div>
+          <div class="bezel">
+            <canvas id="hudNew" width="466" height="466"></canvas>
+          </div>
+          <div class="metrics">
+            <div class="metric"><div class="k">红圈亮度</div><div class="v" id="newInt" style="color:#6ef0b0;">0 / 255</div></div>
+            <div class="metric"><div class="k">车速标红</div><div class="v" id="newSpdCol">白色</div></div>
+            <div class="metric"><div class="k">呼吸脉动</div><div class="v" id="newPulse">关闭</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filmstrip">
+        <div class="filmstrip-head">
+          <span>新版 1.5.11 从淡到最亮 6 档阶梯总览（点击任意档位立即切换上方大图对比）</span>
+          <span class="tag" id="stripSub">当前限速 60 km/h · 1.15× = 69 km/h</span>
+        </div>
+        <div class="strip-grid" id="stripGrid"></div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <h2><span>交互调试台</span><span class="tag">实时 60fps</span></h2>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>当前车速（拖动滑块看渐变）</span>
+          <span class="val" id="spdLabel">63 km/h (1.05×)</span>
+        </div>
+        <input type="range" id="speedRange" min="40" max="80" step="0.5" value="63">
+        <div class="btn-row" style="margin-top:8px;" id="presetBtns"></div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="seg green" id="btnSweep">自动从 1.00× 加速到 1.16× 演示</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>路段限速值</span>
+          <span class="val" id="limLabel">限速 60 · 1.15× = 69</span>
+        </div>
+        <div class="btn-row" id="limitBtns">
+          <button class="seg" data-lim="40">40</button>
+          <button class="seg active" data-lim="60">60</button>
+          <button class="seg" data-lim="80">80</button>
+          <button class="seg" data-lim="100">100</button>
+          <button class="seg" data-lim="120">120</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>页面与主题</span>
+          <span class="val" id="modeLabel">导航页 · 夜间深色</span>
+        </div>
+        <div class="btn-row" style="margin-bottom:6px;" id="pageBtns">
+          <button class="seg active" data-page="nav">导航页 (UI_NAV)</button>
+          <button class="seg" data-page="cruise">巡航页 (大灯箱)</button>
+        </div>
+        <div class="btn-row" id="themeBtns">
+          <button class="seg active" data-theme="dark">夜间深色</button>
+          <button class="seg" data-theme="light">日间浅色</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>亮度曲线对比（红圈 0~255）</span>
+          <span class="val">平方缓升 vs 线性</span>
+        </div>
+        <div class="curve-box">
+          <canvas id="curveCanvas" width="330" height="154"></canvas>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#ff4b5e;"></i>新版 1.5.11（1.15× 平方缓升）</span>
+          <span><i class="dot" style="background:#7a90ab;"></i>旧版 1.5.10（1.20× 线性）</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+(() => {
+  const PANEL_W = 466, PANEL_H = 466, PANEL_CX = 233, PANEL_CY = 233;
+  const SCALE = 233 / 180;
+  const ui = (v) => v * SCALE;
+
+  const state = {
+    page: 'nav',
+    dark: true,
+    limit: 60,
+    speed: 63,
+    sweep: false,
+    tlStatus: 2,
+    tlDir: 1,
+    tlSec: 16
+  };
+
+  let oldRamp = 0, newRamp = 0, lastMs = performance.now();
+
+  const PAL = {
+    dark: {
+      bg: '#04070c', line: '#1d2e40', text: '#f3f7fb', muted: '#8ca0b4',
+      amber: '#ffc857', green: '#4be086', red: '#ff5566', track: '#1e334d',
+      t1: '#2edb7a', t2: '#ffb82e', t3: '#ff3b4e', t4: '#b8102a'
+    },
+    light: {
+      bg: '#fafbfd', line: '#c6d2df', text: '#101824', muted: '#556678',
+      amber: '#c07600', green: '#0e7a3c', red: '#c62836', track: '#c6d2df',
+      t1: '#0e8a44', t2: '#d97706', t3: '#dc2626', t4: '#880d1e'
+    }
+  };
+
+  // Exact old 1.5.10 firmware formula
+  function oldIntensity(speedTenths, limitKph) {
+    if (speedTenths < 0 || limitKph <= 0) return 0;
+    const excess = speedTenths - limitKph * 10;
+    if (excess <= 0) return 0;
+    let fullScale = limitKph * 2;
+    if (fullScale < 120) fullScale = 120;
+    if (fullScale > 250) fullScale = 250;
+    const clamped = excess >= fullScale ? fullScale : excess;
+    return Math.floor(18 + (clamped * 237) / fullScale);
+  }
+
+  // Exact new 1.5.11 firmware formula (cruise_policy.h)
+  function newIntensity(speedTenths, limitKph) {
+    if (speedTenths < 0 || limitKph <= 0) return 0;
+    const excess = speedTenths - limitKph * 10;
+    if (excess <= 0) return 0;
+    let fullScale = Math.floor((limitKph * 3 + 1) / 2);
+    if (fullScale < 30) fullScale = 30;
+    const clamped = excess >= fullScale ? fullScale : excess;
+    return Math.floor(10 + (clamped * clamped * 245) / (fullScale * fullScale));
+  }
+
+  function rampStep(cur, target, dt) {
+    if (cur === target || dt <= 0) return cur;
+    if (dt > 500) dt = 500;
+    if (target > cur) {
+      const step = Math.max(1, Math.floor((dt * 140) / 1000));
+      return Math.min(target, cur + step);
+    }
+    const step = Math.max(1, Math.floor((dt * 220) / 1000));
+    return Math.max(target, cur - step);
+  }
+
+  function applyBreathing(ramp, now, thresh) {
+    if (ramp <= 0) return 0;
+    if (ramp < thresh) return ramp;
+    const severity = (ramp - thresh) / (255 - thresh);
+    const period = 1500 - severity * 450;
+    const phase = ((now % period) / period) * Math.PI * 2;
+    const wave = 0.5 - 0.5 * Math.cos(phase);
+    const depth = 0.16 * severity;
+    return Math.max(1, Math.min(255, Math.round(ramp * (1 - depth + depth * 1.4 * wave))));
+  }
+
+  // Exact 1:1 firmware fb_gfx.cpp blendEdgePixel pixel shader
+  function applyFirmwareEdgeShader(ctx, edgeGain) {
+    if (edgeGain <= 0) return;
+    const img = ctx.getImageData(0, 0, PANEL_W, PANEL_H);
+    const d = img.data;
+    const kInnerR2 = 163 * 163;
+    const kOuterR2 = 233 * 233;
+    const kSpanR2 = kOuterR2 - kInnerR2;
+    for (let y = 0; y < PANEL_H; y++) {
+      const dy = y - PANEL_CY;
+      const dy2 = dy * dy;
+      for (let x = 0; x < PANEL_W; x++) {
+        const dx = x - PANEL_CX;
+        const dist2 = dx * dx + dy2;
+        if (dist2 <= kInnerR2 || dist2 > kOuterR2) continue;
+        let t = dist2 - kInnerR2;
+        if (t > kSpanR2) t = kSpanR2;
+        let u = (t * 603) >> 16;
+        if (u > 255) u = 255;
+        let alphaBase = (u * u) >> 8;
+        if (u > 224) {
+          alphaBase += (u - 224) * 2;
+          if (alphaBase > 255) alphaBase = 255;
+        }
+        const a = (alphaBase * edgeGain + 128) >> 8;
+        if (a <= 0) continue;
+        const tr = 255;
+        const tg = (u > 215) ? (((u - 215) >> 3) * 4) : 4;
+        const tb = (u > 215) ? (((u - 215) >> 4) * 8) : 8;
+        const idx = (y * PANEL_W + x) * 4;
+        const inv = 256 - a;
+        d[idx]     = Math.min(255, (d[idx]     * inv + tr * a + 128) >> 8);
+        d[idx + 1] = Math.min(255, (d[idx + 1] * inv + tg * a + 128) >> 8);
+        d[idx + 2] = Math.min(255, (d[idx + 2] * inv + tb * a + 128) >> 8);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function drawTurnArrow(ctx, act, x, y, sz, color) {
+    ctx.save();
+    ctx.translate(ui(x), ui(y));
+    const k = ui(sz) / 64;
+    ctx.scale(k, k);
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 9;
+    if (act === 2) {
+      ctx.beginPath(); ctx.moveTo(40, 56); ctx.lineTo(40, 38);
+      ctx.arc(26, 38, 14, 0, -Math.PI / 2, true); ctx.lineTo(18, 24); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, 24); ctx.lineTo(22, 11); ctx.lineTo(22, 37); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.moveTo(32, 56); ctx.lineTo(32, 22); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(32, 5); ctx.lineTo(19, 25); ctx.lineTo(45, 25); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStyleATrafficLight(ctx, centerX, centerY, isCruise, pal) {
+    const housingW = isCruise ? 152 : 116;
+    const housingH = isCruise ? 56 : 44;
+    const lampR = isCruise ? 18.0 : 13.5;
+    const lampStep = isCruise ? 45 : 34;
+    const arrowSz = isCruise ? 30 : 26;
+    const arrowGap = 7;
+    const secGap = isCruise ? 12 : 10;
+    const secW = isCruise ? 70 : 68;
+    const totalW = arrowSz + arrowGap + housingW + secGap + secW;
+    const startX = centerX - totalW / 2;
+    const boxX = startX + arrowSz + arrowGap;
+    const boxY = centerY - housingH / 2;
+
+    drawTurnArrow(ctx, 1, startX, centerY - arrowSz / 2, arrowSz, pal.red);
+
+    const bx = ui(boxX), by = ui(boxY), bw = ui(housingW), bh = ui(housingH), br = ui(housingH / 2);
+    ctx.save();
+    const shellGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
+    shellGrad.addColorStop(0, '#2a3545'); shellGrad.addColorStop(0.18, '#18202c');
+    shellGrad.addColorStop(0.85, '#0f151e'); shellGrad.addColorStop(1, '#090d14');
+    ctx.fillStyle = shellGrad;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, br); ctx.fill();
+    ctx.strokeStyle = 'rgba(165,194,228,0.40)'; ctx.lineWidth = ui(1.5);
+    ctx.beginPath(); ctx.roundRect(bx + ui(0.75), by + ui(0.75), bw - ui(1.5), bh - ui(1.5), br - ui(0.75)); ctx.stroke();
+
+    const lampsCx = boxX + housingW / 2;
+    const specs = [
+      { cx: lampsCx - lampStep, lit: true, hi: '#ffb3bc', core: '#ff334b', mid: '#d9142c', edge: '#800818', glow: 'rgba(255,52,76,0.62)' },
+      { cx: lampsCx, lit: false, core: '#473612', mid: '#2b2009', edge: '#140f04' },
+      { cx: lampsCx + lampStep, lit: false, core: '#123d26', mid: '#0a2416', edge: '#04120a' }
+    ];
+    for (const lp of specs) {
+      const lx = ui(lp.cx), ly = ui(centerY), lr = ui(lampR);
+      ctx.fillStyle = '#070a10';
+      ctx.beginPath(); ctx.arc(lx, ly, lr + ui(2.2), 0, Math.PI * 2); ctx.fill();
+      if (lp.lit) {
+        const halo = ctx.createRadialGradient(lx, ly, lr * 0.55, lx, ly, lr * 1.45);
+        halo.addColorStop(0, lp.glow); halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(lx, ly, lr * 1.45, 0, Math.PI * 2); ctx.fill();
+        const lg = ctx.createRadialGradient(lx - lr * 0.22, ly - lr * 0.26, lr * 0.08, lx, ly, lr);
+        lg.addColorStop(0, lp.hi); lg.addColorStop(0.30, lp.core); lg.addColorStop(0.78, lp.mid); lg.addColorStop(1, lp.edge);
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.44)';
+        ctx.beginPath(); ctx.ellipse(lx - lr * 0.24, ly - lr * 0.30, lr * 0.36, lr * 0.20, -0.45, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const og = ctx.createRadialGradient(lx - lr * 0.2, ly - lr * 0.22, lr * 0.08, lx, ly, lr);
+        og.addColorStop(0, lp.core); og.addColorStop(0.62, lp.mid); og.addColorStop(1, lp.edge);
+        ctx.fillStyle = og; ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    const numCx = boxX + housingW + secGap + secW / 2;
+    ctx.fillStyle = pal.red;
+    ctx.font = `800 ${Math.round(ui(56))}px "Microsoft YaHei", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(state.tlSec), ui(numCx), ui(centerY + 2));
+    ctx.restore();
+  }
+
+  function drawSpeedPlate(ctx, cx, cy, rLogical, limitVal, pal) {
+    const px = ui(cx), py = ui(cy), r = ui(rLogical);
+    ctx.save();
+    ctx.fillStyle = pal.red; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, py, r - ui(3.5), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.font = `800 ${Math.round(ui(limitVal >= 100 ? 24 : 32))}px "Microsoft YaHei", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(limitVal), px, py + 1);
+    ctx.restore();
+  }
+
+  function drawHud(ctx, speedVal, limitVal, edgeGain, speedAlert, pal) {
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, PANEL_W, PANEL_H);
+
+    if (state.page === 'nav') {
+      // Top progress arc
+      const kStart = -135 * Math.PI / 180, kEnd = -45 * Math.PI / 180, kR = 221.35;
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineWidth = 7.8; ctx.strokeStyle = pal.track;
+      ctx.beginPath(); ctx.arc(PANEL_CX, PANEL_CY, kR, kStart, kEnd); ctx.stroke();
+      const segs = [1,1,2,2,1,3,2,1,1,1];
+      const curRad = kStart + 0.34 * (kEnd - kStart);
+      for (let i = 0; i < segs.length; i++) {
+        const a0 = kStart + (i / segs.length) * (kEnd - kStart);
+        const a1 = kStart + ((i + 1) / segs.length) * (kEnd - kStart);
+        if (a1 <= curRad) continue;
+        ctx.strokeStyle = pal['t' + segs[i]];
+        ctx.beginPath(); ctx.arc(PANEL_CX, PANEL_CY, kR, Math.max(a0, curRad), a1); ctx.stroke();
+      }
+      const hx = PANEL_CX + Math.cos(curRad) * kR, hy = PANEL_CY + Math.sin(curRad) * kR;
+      ctx.fillStyle = pal.t1; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = pal.text; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(ui(20))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('中山北路', ui(180), ui(36));
+      drawTurnArrow(ctx, 2, 142, 62, 76, pal.amber);
+
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left';
+      ctx.font = `600 ${Math.round(ui(15))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('剩余4.2公里', ui(18), ui(156));
+      ctx.fillText('预计16:48', ui(18), ui(180));
+
+      ctx.font = `800 ${Math.round(ui(54))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wNum = ctx.measureText('350').width;
+      ctx.font = `700 ${Math.round(ui(22))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wUnit = ctx.measureText('米').width;
+      const sx = PANEL_CX - (wNum + ui(8) + wUnit) / 2;
+      ctx.fillStyle = pal.amber; ctx.font = `800 ${Math.round(ui(54))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('350', sx, ui(146));
+      ctx.fillStyle = pal.muted; ctx.font = `700 ${Math.round(ui(22))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('米', sx + wNum + ui(8), ui(176));
+
+      drawSpeedPlate(ctx, 302, 180, 30, limitVal, pal);
+
+      ctx.fillStyle = pal.text; ctx.textAlign = 'center';
+      ctx.font = `700 ${Math.round(ui(22))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('解放路', ui(180), ui(204));
+
+      drawStyleATrafficLight(ctx, 180, 255, false, pal);
+
+      const spdStr = String(Math.round(speedVal));
+      ctx.font = `800 ${Math.round(ui(40))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wS = ctx.measureText(spdStr).width;
+      ctx.font = `600 ${Math.round(ui(15))}px "Microsoft YaHei", system-ui, sans-serif`;
+      const wK = ctx.measureText('km/h').width;
+      const vx = PANEL_CX - (wS + ui(6) + wK) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = speedAlert ? pal.red : pal.text;
+      ctx.font = `800 ${Math.round(ui(40))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText(spdStr, vx, ui(288));
+      ctx.fillStyle = pal.muted; ctx.font = `600 ${Math.round(ui(15))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('km/h', vx + wS + ui(6), ui(312));
+    } else {
+      // Cruise page (1.5.10/1.5.11 enlarged 240x60 traffic light)
+      ctx.fillStyle = pal.text; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(ui(30))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('17:38', ui(180), ui(32));
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 ${Math.round(ui(18))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('GPS', ui(150), ui(77));
+
+      ctx.fillStyle = speedAlert ? pal.red : pal.text;
+      ctx.font = `800 ${Math.round(ui(56))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText(String(Math.round(speedVal)), ui(150), ui(104));
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 ${Math.round(ui(16))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('km/h', ui(150), ui(168));
+
+      drawSpeedPlate(ctx, 282, 139, 29, limitVal, pal);
+
+      ctx.strokeStyle = pal.line; ctx.lineWidth = ui(1.5);
+      ctx.beginPath(); ctx.moveTo(ui(52), ui(205)); ctx.lineTo(ui(308), ui(205)); ctx.stroke();
+
+      drawStyleATrafficLight(ctx, 180, 250, true, pal);
+
+      ctx.fillStyle = pal.green; ctx.textAlign = 'center';
+      ctx.font = `700 ${Math.round(ui(18))}px "Microsoft YaHei", system-ui, sans-serif`;
+      ctx.fillText('已连接', ui(180), ui(298));
+    }
+
+    applyFirmwareEdgeShader(ctx, edgeGain);
+  }
+
+  function drawCurve() {
+    const c = document.getElementById('curveCanvas');
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height;
+    ctx.clearRect(0, 0, W, H);
+    const padL = 34, padR = 12, padT = 14, padB = 24;
+    const gw = W - padL - padR, gh = H - padT - padB;
+
+    // Grid
+    ctx.strokeStyle = '#1b2f4a'; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (gh * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + gw, y); ctx.stroke();
+    }
+    const maxRatio = 1.20;
+    const xOf = (r) => padL + ((r - 1.0) / (maxRatio - 1.0)) * gw;
+    const yOf = (v) => padT + gh - (v / 255) * gh;
+
+    // Reference lines: 1.05x, 1.10x, 1.15x
+    ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'center';
+    for (const r of [1.0, 1.05, 1.10, 1.15, 1.20]) {
+      const x = xOf(r);
+      ctx.strokeStyle = r === 1.15 ? 'rgba(255,85,102,0.45)' : '#1b2f4a';
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + gh); ctx.stroke();
+      ctx.fillStyle = r === 1.15 ? '#ff7d8b' : '#8098b5';
+      ctx.fillText(r.toFixed(2) + '×', x, H - 8);
+    }
+    ctx.textAlign = 'right'; ctx.fillStyle = '#8098b5';
+    ctx.fillText('255', padL - 5, padT + 4);
+    ctx.fillText('128', padL - 5, padT + gh / 2 + 4);
+    ctx.fillText('0', padL - 5, padT + gh + 3);
+
+    // Old 1.5.10 linear curve (dashed gray)
+    ctx.save();
+    ctx.strokeStyle = '#7a90ab'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    for (let i = 0; i <= 100; i++) {
+      const r = 1.0 + (i / 100) * (maxRatio - 1.0);
+      const val = oldIntensity(Math.round(state.limit * r * 10), state.limit);
+      const x = xOf(r), y = yOf(val);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // New 1.5.11 quadratic 1.15x curve (solid red)
+    ctx.strokeStyle = '#ff4b5e'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 100; i++) {
+      const r = 1.0 + (i / 100) * (maxRatio - 1.0);
+      const val = newIntensity(Math.round(state.limit * r * 10), state.limit);
+      const x = xOf(r), y = yOf(val);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Live current speed marker
+    const curR = Math.max(1.0, Math.min(maxRatio, state.speed / state.limit));
+    const curX = xOf(curR);
+    const vOld = oldIntensity(Math.round(state.speed * 10), state.limit);
+    const vNew = newIntensity(Math.round(state.speed * 10), state.limit);
+    ctx.strokeStyle = 'rgba(255,200,87,0.55)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(curX, padT); ctx.lineTo(curX, padT + gh); ctx.stroke();
+    ctx.fillStyle = '#9bb0c9'; ctx.beginPath(); ctx.arc(curX, yOf(vOld), 3.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffc857'; ctx.beginPath(); ctx.arc(curX, yOf(vNew), 5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const STRIP_RATIOS = [1.00, 1.02, 1.05, 1.08, 1.12, 1.15];
+  const STRIP_LABELS = ['无红圈', '极淡微红', '柔和淡红', '浅红提示', '高亮预警', '1.15×最亮'];
+
+  function rebuildPresetsAndStrip() {
+    const lim = state.limit;
+    const minS = Math.max(20, Math.round(lim * 0.90));
+    const maxS = Math.round(lim * 1.22);
+    const rng = document.getElementById('speedRange');
+    rng.min = minS; rng.max = maxS;
+    if (state.speed < minS || state.speed > maxS) state.speed = Math.round(lim * 1.05);
+    rng.value = state.speed;
+
+    const pBox = document.getElementById('presetBtns');
+    pBox.innerHTML = '';
+    const presets = [
+      { r: 1.00, t: '不超' },
+      { r: 1.02, t: '1.02×' },
+      { r: 1.05, t: '1.05×' },
+      { r: 1.08, t: '1.08×' },
+      { r: 1.10, t: '1.10×' },
+      { r: 1.13, t: '1.13×' },
+      { r: 1.15, t: '1.15×最亮' }
+    ];
+    for (const p of presets) {
+      const spd = Math.round(lim * p.r);
+      const b = document.createElement('button');
+      b.className = 'seg' + (p.r >= 1.15 ? ' red' : '');
+      b.textContent = `${p.t} (${spd})`;
+      b.onclick = () => {
+        state.sweep = false;
+        document.getElementById('btnSweep').classList.remove('active');
+        state.speed = Number((lim * p.r).toFixed(1));
+        rng.value = state.speed;
+      };
+      pBox.appendChild(b);
+    }
+
+    const grid = document.getElementById('stripGrid');
+    grid.innerHTML = '';
+    const pal = state.dark ? PAL.dark : PAL.light;
+    document.getElementById('stripSub').textContent =
+      `当前限速 ${lim} km/h · 1.15× = ${(lim * 1.15).toFixed(lim * 1.15 % 1 ? 1 : 0)} km/h`;
+
+    STRIP_RATIOS.forEach((r, idx) => {
+      const spd = Number((lim * r).toFixed(1));
+      const inten = newIntensity(Math.round(spd * 10), lim);
+      const alert = spd >= lim * 1.10;
+      const item = document.createElement('div');
+      item.className = 'strip-item';
+      item.dataset.ratio = String(r);
+      const cv = document.createElement('canvas');
+      cv.width = PANEL_W; cv.height = PANEL_H;
+      drawHud(cv.getContext('2d'), spd, lim, inten, alert, pal);
+      const lbl = document.createElement('div');
+      lbl.className = 'lbl';
+      lbl.textContent = `${Math.round(spd)} km/h (${r.toFixed(2)}×)`;
+      const sub = document.createElement('div');
+      sub.className = 'sub';
+      sub.textContent = `${STRIP_LABELS[idx]} · ${inten}/255`;
+      item.appendChild(cv); item.appendChild(lbl); item.appendChild(sub);
+      item.onclick = () => {
+        state.sweep = false;
+        document.getElementById('btnSweep').classList.remove('active');
+        state.speed = spd;
+        rng.value = state.speed;
+      };
+      grid.appendChild(item);
+    });
+  }
+
+  const ctxOld = document.getElementById('hudOld').getContext('2d');
+  const ctxNew = document.getElementById('hudNew').getContext('2d');
+
+  function tick(now) {
+    const dt = Math.max(1, Math.min(80, now - lastMs));
+    lastMs = now;
+    if (state.sweep) {
+      const minR = 1.00, maxR = 1.17;
+      let nextR = (state.speed / state.limit) + (dt / 1000) * 0.038;
+      if (nextR > maxR) nextR = minR;
+      state.speed = Number((state.limit * nextR).toFixed(1));
+      document.getElementById('speedRange').value = state.speed;
+    }
+
+    const spdTenths = Math.round(state.speed * 10);
+    const tOld = oldIntensity(spdTenths, state.limit);
+    const tNew = newIntensity(spdTenths, state.limit);
+    oldRamp = rampStep(oldRamp, tOld, dt);
+    newRamp = rampStep(newRamp, tNew, dt);
+
+    const gOld = applyBreathing(oldRamp, now, 70);
+    const gNew = applyBreathing(newRamp, now, 115);
+
+    const oldAlert = state.speed > state.limit && (tOld >= 75 || state.speed > state.limit);
+    const newAlert = state.speed >= state.limit * 1.10 || tNew >= 165;
+
+    const pal = state.dark ? PAL.dark : PAL.light;
+    drawHud(ctxOld, state.speed, state.limit, gOld, oldAlert, pal);
+    drawHud(ctxNew, state.speed, state.limit, gNew, newAlert, pal);
+    drawCurve();
+
+    const ratio = state.speed / state.limit;
+    document.getElementById('ratioBadge').textContent =
+      `限速 ${state.limit} · 当前 ${state.speed.toFixed(state.speed % 1 ? 1 : 0)} km/h（${ratio.toFixed(2)}×）`;
+    document.getElementById('spdLabel').textContent =
+      `${state.speed.toFixed(state.speed % 1 ? 1 : 0)} km/h (${ratio.toFixed(2)}×)`;
+    document.getElementById('limLabel').textContent =
+      `限速 ${state.limit} · 1.15× = ${(state.limit * 1.15).toFixed(state.limit * 1.15 % 1 ? 1 : 0)}`;
+    document.getElementById('modeLabel').textContent =
+      `${state.page === 'nav' ? '导航页' : '巡航页'} · ${state.dark ? '夜间深色' : '日间浅色'}`;
+
+    document.getElementById('oldInt').textContent = `${tOld} / 255`;
+    document.getElementById('newInt').textContent = `${tNew} / 255`;
+    document.getElementById('oldSpdCol').textContent = oldAlert ? '红色' : '白色';
+    document.getElementById('oldSpdCol').style.color = oldAlert ? '#ff6b7b' : '#eef4fc';
+    document.getElementById('newSpdCol').textContent = newAlert ? '红色' : '白色';
+    document.getElementById('newSpdCol').style.color = newAlert ? '#ff6b7b' : '#6ef0b0';
+    document.getElementById('oldPulse').textContent = oldRamp >= 70 ? '呼吸中' : '关闭';
+    document.getElementById('newPulse').textContent = newRamp >= 115 ? '呼吸中' : '关闭';
+
+    document.getElementById('oldStateTag').textContent =
+      tOld === 0 ? '无红圈' : tOld < 60 ? '较淡' : tOld < 120 ? '已明显偏红' : '很红';
+    document.getElementById('newStateTag').textContent =
+      tNew === 0 ? '无红圈' : tNew <= 40 ? '极淡柔和' : tNew < 115 ? '浅红渐变' : tNew < 255 ? '中高警示' : '1.15× 最亮';
+
+    requestAnimationFrame(tick);
+  }
+
+  document.getElementById('speedRange').addEventListener('input', (e) => {
+    state.sweep = false;
+    document.getElementById('btnSweep').classList.remove('active');
+    state.speed = Number(e.target.value);
+  });
+
+  document.getElementById('btnSweep').addEventListener('click', (e) => {
+    state.sweep = !state.sweep;
+    e.currentTarget.classList.toggle('active', state.sweep);
+    if (state.sweep) state.speed = state.limit;
+  });
+
+  function bindGroup(id, attr, fn) {
+    const el = document.getElementById(id);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button.seg');
+      if (!b) return;
+      el.querySelectorAll('button.seg').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      fn(b.dataset[attr]);
+    });
+  }
+
+  bindGroup('limitBtns', 'lim', (v) => { state.limit = Number(v); state.speed = Number((state.limit * 1.05).toFixed(1)); rebuildPresetsAndStrip(); });
+  bindGroup('pageBtns', 'page', (v) => { state.page = v; rebuildPresetsAndStrip(); });
+  bindGroup('themeBtns', 'theme', (v) => { state.dark = (v === 'dark'); rebuildPresetsAndStrip(); });
+
+  rebuildPresetsAndStrip();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

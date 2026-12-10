@@ -1,0 +1,134 @@
+/**
+ * 高德 HarmonyOS NEXT 导航SDK 接入层
+ * ---------------------------------------------------------------------------
+ * 现在文件名是 AmapNaviSdk.ets.txt，不参与编译（没有 SDK 时不影响工程构建）。
+ * 拿到 SDK 后：改名为 AmapNaviSdk.ets，并在 Index.ets 里换成真实数据源。
+ *
+ * 官方文档：
+ *   导航实时数据获取  https://lbs.amap.com/api/harmonyosnext-navi-sdk/guide/navigation-map/navi-info
+ *   参考手册(需浏览器打开) https://a.amap.com/lbs-dev-yuntu/static/reference/harmonyosnext-sdk/navi/index.html
+ *
+ * ⚠️ 标记 [待核] 的成员名必须对着参考手册核对一遍再编译——高德不同版本命名有差异。
+ * ---------------------------------------------------------------------------
+ */
+import { common } from '@kit.AbilityKit';
+import { NaviModel, etaFrom } from '../model/NaviState';
+
+// [待核] har 的实际包名/导出名，以高德下载包里 oh-package.json5 的 name 为准
+import { AMapNaviFactory, AMapNavi, INaviInfo, IAMapLaneInfo, IAMapNaviCameraInfo } from 'amap-navi';
+
+/** 你在高德开放平台申请的 HarmonyOS 平台 key（绑定 appId，见 README） */
+const AMAP_KEY: string = '在这里填你自己的 key';
+
+export interface AmapBridgeListener {
+  onModel: (m: NaviModel) => void;
+  onLog: (s: string) => void;
+}
+
+export class AmapNaviBridge {
+  private navi: AMapNavi | null = null;
+  private listener: AmapBridgeListener;
+  private model: NaviModel = new NaviModel();
+
+  constructor(listener: AmapBridgeListener) {
+    this.listener = listener;
+  }
+
+  /** 初始化 SDK 并注册导航回调 */
+  init(context: common.UIAbilityContext): void {
+    this.navi = AMapNaviFactory.getAMapNaviInstance(context, AMAP_KEY);
+    this.model.amapConnected = true;
+
+    this.navi.addAMapNaviListener({
+      // ---------------- 导航主数据 ----------------
+      onNaviInfoUpdate: (naviInfo: INaviInfo) => {
+        const m = this.model;
+        m.navActive = true;
+        m.road = naviInfo.mCurRoadName !== undefined ? naviInfo.mCurRoadName : '-';
+        // [待核] 剩余全程距离/时间、下一段距离、车头方向
+        m.remainMeters = naviInfo.mRouteRemainDis;
+        m.remainSeconds = naviInfo.mRouteRemainTime;
+        m.eta = etaFrom(m.remainSeconds);
+        m.nextMeters = naviInfo.mNextSegRemainDis;
+        m.speed = naviInfo.mCarSpeed;
+        // 转向码：直接透传高德 IconType，与 Android 版同源，ESP32 图标表不用改
+        m.act = naviInfo.getIconType();
+        m.speedLimit = naviInfo.mLimitedSpeed;
+        this.listener.onModel(m.clone());
+        this.listener.onLog('navi ' + m.road + ' ' + m.remainMeters + 'm next=' + m.nextMeters);
+      },
+
+      onCalculateRouteSuccess: () => {
+        this.listener.onLog('算路成功');
+      },
+
+      onStartNavi: (type: number) => {
+        this.model.navActive = true;
+        this.listener.onLog('开始导航 type=' + type);
+      },
+
+      onEndEmulatorNavi: () => {
+        this.model.navActive = false;
+        this.listener.onModel(this.model.clone());
+      },
+
+      // ---------------- 车道 ----------------
+      showLaneInfo: (laneInfo: IAMapLaneInfo | null) => {
+        if (laneInfo === null) {
+          return;
+        }
+        // [待核] 车道数组字段名：laneCount / laneArrows / backLaneInfos
+        const arrows: number[] = [];
+        const opt: number[] = [];
+        const rec: number[] = [];
+        const n: number = laneInfo.mLaneCount !== undefined ? laneInfo.mLaneCount : 0;
+        for (let i = 0; i < n; i++) {
+          arrows.push(laneInfo.mLaneArrows !== undefined ? laneInfo.mLaneArrows[i] : 0);
+          opt.push(0);
+          rec.push(0);
+        }
+        this.model.laneArrows = arrows;
+        this.model.laneOpt = opt;
+        this.model.laneRecDir = rec;
+        this.model.laneCur = 0;
+      },
+
+      hideLaneInfo: () => {
+        this.model.laneArrows = [];
+        this.model.laneOpt = [];
+        this.model.laneRecDir = [];
+        this.model.laneCur = -1;
+      },
+
+      // ---------------- 电子眼 ----------------
+      updateCameraInfo: (infoArray: IAMapNaviCameraInfo[] | null) => {
+        if (infoArray === null || infoArray.length === 0) {
+          this.model.camCount = 0;
+          this.model.camDist = -1;
+          return;
+        }
+        this.model.camCount = infoArray.length;
+        // [待核] 字段名：mCameraDistance
+        this.model.camDist = infoArray[0].mCameraDistance;
+      }
+    });
+  }
+
+  /** 发起导航：起点用当前定位，终点用经纬度（由 RoutePlanner 提供） */
+  startNavi(lat: number, lon: number): void {
+    if (this.navi === null) {
+      this.listener.onLog('SDK 未初始化');
+      return;
+    }
+    // [待核] 精确的算路调用（驾车/摩托车），参考 guide/route-plan/motorcycle-route-plan
+    this.listener.onLog('TODO: 调用高德算路 start=' + lat + ',' + lon);
+  }
+
+  stopNavi(): void {
+    if (this.navi !== null) {
+      // [待核] 停止导航接口名
+      this.navi.stopNavi();
+    }
+    this.model.navActive = false;
+  }
+}

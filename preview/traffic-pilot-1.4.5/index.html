@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Navigation · 红绿灯后台桥接预览</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101e30'/%3E%3Ccircle cx='16' cy='10' r='5' fill='%23f14545'/%3E%3Ccircle cx='16' cy='22' r='5' fill='%232dd48b'/%3E%3C/svg%3E">
+<style>
+:root{font-family:"Microsoft YaHei",system-ui,sans-serif;color:#e7edf5;background:#101722;font-synthesis:none}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:32px 24px}h1{font-size:28px;margin:12px 0}h2{font-size:18px;margin:0 0 16px}.eyebrow{font-size:12px;letter-spacing:2px;color:#91a3b9}.lead{color:#a8b8cc;line-height:1.8;font-size:14px}.notice{background:#2c281b;border:1px solid #66522d;color:#ead39b;padding:12px 16px;border-radius:12px;font-size:13px;line-height:1.7}.layout{display:grid;grid-template-columns:360px 1fr;gap:32px;margin:28px 0}.phone{padding:20px;border-radius:28px;background:linear-gradient(150deg,#e8f1f5,#c4d7e4);color:#142233;box-shadow:0 16px 50px #0004;align-self:start}.phone-header{font-size:22px;font-weight:700;margin:6px 8px 18px}.phone small{color:#516679}.card{padding:16px;margin-bottom:12px;border-radius:16px;background:#fffD;box-shadow:0 3px 10px #1430470b}.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.title{font-weight:700}.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#407054}.dot{width:7px;height:7px;background:#55b48c;border-radius:50%}.kv{display:flex;justify-content:space-between;gap:8px;color:#4b5f72;font-size:12px;margin:8px 0}.reading{font-size:21px;font-weight:700;margin:14px 0;min-height:50px;line-height:1.5}.status{color:#b77a18;font-size:12px;min-height:34px;line-height:1.6}.status.fresh{color:#1d825d}.dir{display:flex;gap:3px}.dir button{flex:1;padding:8px 2px;border:0;border-radius:8px;background:transparent;color:#65788e;cursor:pointer}.dir button.active{background:#dcecf9;color:#1454a3;font-weight:700}.switch{appearance:none;width:40px;height:23px;border-radius:20px;background:#a5b2be;position:relative;cursor:pointer;margin:0}.switch:checked{background:#3377bb}.switch:before{content:"";width:17px;height:17px;background:white;border-radius:50%;position:absolute;top:3px;left:3px}.switch:checked:before{left:20px}.open{width:100%;padding:10px;border:1px solid #94aac1;border-radius:10px;color:#345c85;background:transparent;margin-top:8px}.device{padding:24px;border:1px solid #2a394d;background:#131e2d;border-radius:24px}.screen-wrap{display:flex;justify-content:center;padding:20px 0 26px}.screen{background:#0d1e30;color:#fff;width:360px;height:360px;border-radius:50%;position:relative;overflow:hidden;box-shadow:0 0 0 8px #26313f,0 0 0 10px #3b4758,0 16px 35px #0006}.clock{position:absolute;top:104px;left:0;right:0;text-align:center;font-size:24px;line-height:32px}.home-title{position:absolute;top:58px;left:40px;right:40px;text-align:center;font-size:21px;color:#f5f7fc}.arrow{position:absolute;top:153px;left:81px;width:56px;height:56px;font:700 56px/56px system-ui;text-align:center}.lamp{position:absolute;top:156px;left:204px;width:56px;height:56px;border-radius:50%;background:#64748b;box-shadow:0 0 20px #0002}.seconds{position:absolute;top:224px;left:0;right:0;font:bold 56px/66px ui-monospace,Consolas,monospace;text-align:center}.connected{position:absolute;top:290px;left:0;right:0;text-align:center;color:#9db3c6;font-size:15px}.idle{position:absolute;top:172px;left:0;right:0;text-align:center;color:#91a6b9;font-size:21px}.device-caption{text-align:center;color:#94a7bf;font-size:12px;line-height:1.8}.controls{margin-top:22px}.scenarios{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.scenarios button,.restart{border:1px solid #38506c;background:#192b40;color:#d1dfef;border-radius:9px;padding:9px 12px;cursor:pointer;font:inherit;font-size:12px}.scenarios button.active{border-color:#70b2ee;background:#264b70;color:white}.timeline{display:flex;align-items:center;gap:12px;font-size:13px;color:#b3c6dc}input[type=range]{accent-color:#73baf8;flex:1;min-width:40px}.result{font-size:13px;line-height:1.8;color:#a7bed5;min-height:46px;padding-top:14px}.flow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:28px 0}.flow span{background:#1e2e43;border:1px solid #35465d;padding:11px 14px;border-radius:9px;font-size:13px}.flow b{color:#68839e}.details{border:1px solid #2d3c50;border-radius:16px;padding:20px;margin-top:24px;font-size:13px;line-height:1.9;color:#b3c2d5}.details strong{color:#f0f5fd}.details a{color:#86c6ff}.details summary{cursor:pointer;font-size:16px;color:#f0f5fd}pre{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b121b;border-radius:10px;padding:14px;color:#8cccae;font:12px/1.8 Consolas,monospace}.tag{font-size:11px;color:#f5cf87;border:1px solid #796137;border-radius:6px;padding:3px 7px}.meta{font-size:12px;color:#96abc2}.label{color:#c6d5e8;font-size:13px;margin-bottom:10px}button:focus-visible,input:focus-visible{outline:2px solid #7ac3ff;outline-offset:3px}@media(max-width:850px){main{padding:24px 14px}.layout{grid-template-columns:1fr;gap:24px}.phone{max-width:400px;width:100%;margin:auto}.screen-wrap{transform:scale(.9);margin:-10px -20px}.device{padding:18px}.flow{justify-content:center}h1{font-size:24px}}@media(max-width:400px){.screen-wrap{transform:scale(.78);margin:-30px -45px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Navigation / TRAFFIC PILOT</div>
+<h1>红绿灯后台桥接</h1>
+<p class="lead">手机接收所选方向的结构化灯态，经蓝牙发送到 1.85″ 接收端。导航继续使用原有链路，信号灯也可以独立显示。</p>
+<div class="notice">开发候选预览 · 下方读秒来自实际 Kotlin 策略的主机测试回放，不是真实路口或实机画面。此页面不会安装软件、连接手机或刷写接收端。</div>
+<div class="flow"><span>红绿灯领航 · 本地桥接版</span><b>→</b><span>同签名权限校验</span><b>→</b><span>Navigation</span><b>→</b><span>蓝牙</span><b>→</b><span>接收端</span></div>
+<div class="layout">
+ <section class="phone" aria-label="Navigation 手机预览">
+  <div class="phone-header">Navigation <small>1.1.0 候选</small></div>
+  <div class="card"><div class="card-head"><span class="title">运行状态</span><span class="pill"><span class="dot"></span>演示连接</span></div><div class="kv"><span>导航中</span><span>否 · 独立灯态演示</span></div><div class="kv"><span>ESP32</span><span>NaviRelay-185 · 模拟连接</span></div></div>
+  <div class="card"><div class="card-head"><span class="title">红绿灯领航</span><input id="enabled" class="switch" type="checkbox" checked aria-label="接收红绿灯领航"></div><div id="status" class="status">正在加载主机测试回放…</div><div id="reading" class="reading">—</div><small>信号方向</small><div class="dir" id="directions"><button data-dir="1">左转</button><button class="active" data-dir="2">●直行</button><button data-dir="3">右转</button><button data-dir="4">掉头</button></div><p style="font-size:12px;color:#61758a;line-height:1.7">启用后只显示所选方向的桥接灯态；暂无数据时隐藏。关闭后使用高德灯态。</p><button class="open" type="button" id="openHint">打开红绿灯领航（预览说明）</button><small id="openNote" hidden>实机按钮会打开桥接版 APP，登录及定位授权由你在手机上完成。</small></div>
+  <small>手机界面为布局示意；候选 APK 使用原生 Compose 界面。</small>
+ </section>
+ <section class="device" aria-label="接收端功能预览">
+  <div class="card-head"><h2>1.85″ 独立信号灯页</h2><span class="tag">模拟回放</span></div>
+  <div class="screen-wrap"><div class="screen"><div class="home-title">小牛来的导航器</div><div class="clock">16:20</div><div id="arrow" class="arrow" hidden>↑</div><div id="lamp" class="lamp" hidden></div><div id="seconds" class="seconds" hidden>—</div><div id="idle" class="idle">等待有效灯态</div><div class="connected">BLE 已连接 · 演示</div></div></div>
+  <div class="device-caption">360 × 360 布局示意 · 保留待机标题、时钟和连接状态<br>导航中继续在导航页显示灯态；桥接超时独立清除，不断开蓝牙。</div>
+  <div class="controls"><div class="label">选择验证场景</div><div id="scenarios" class="scenarios"></div><div class="timeline"><button class="restart" id="restart">重播</button><input id="time" type="range" min="0" max="8000" step="250" value="0" aria-label="回放时间"><span id="elapsed">0.0 秒</span></div><div id="result" class="result"></div></div>
+ </section>
+</div>
+<details class="details"><summary>与当前安装版的差异和验证边界</summary><p><strong>Navigation：</strong>新增同签名权限保护的后台接收器、方向选择、独立来源开关；灯态不再依赖高德是否处于导航中。过期或缺失方向不借用其他方向的灯。</p><p><strong>红绿灯领航：</strong>新增本地输出模块，在原 SDK 成功初始化后每秒读取一次已有灯态并定向发给 Navigation；原生库、资源、SDK 凭据和鉴权流程保持不变。关闭或异常时发送无效状态。</p><p><strong>接收端：</strong>候选固件 1.4.5-pilot 增加独立信号灯页、方向箭头与最多 5 秒有效期。黄闪目前归一显示为黄色。导航、到达提示、待机标题和 BLE 重连路径继续保留。</p><p><strong>尚未验证：</strong>第三方 APK 重新签名后的 SDK 授权、真实路口覆盖、GPS 与息屏后台持续运行、实机射频和显示。发布前需要你确认安装／刷写，并在实机上核对。当前不会将模拟数据写入生产接收器。</p><p>桥接版签名不同，替换刚才安装的原版时可能需要再次卸载，会清除其登录和设置。Navigation 使用已有调试签名，预期可保留数据更新。</p><div id="buildStatus" class="meta">构建信息将在候选完成后更新。</div></details>
+<details class="details"><summary>当前回放的蓝牙字段</summary><p>这里仅展示回放输出，不发送蓝牙数据。<code>tl_ttl_ms</code> 同时受源数据新鲜度和当前相位剩余时间约束。</p><pre id="packet">等待回放</pre></details>
+<p class="meta">回放策略：当前源数据最多保鲜 5 秒；重复相同 lastReqTime 不续期；按单调时钟读秒；只能切换到 SDK 明确给出的下一灯态。</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const directionLabels={1:'左转',2:'直行',3:'右转',4:'掉头'};
+const arrows={1:'↰',2:'↑',3:'↱',4:'↶'};
+let data=null,scenario=null,direction=2,playing=false,playOrigin=0;
+function render(){
+ if(!scenario)return;
+ const at=Number($('time').value),enabled=$('enabled').checked;
+ let frame=scenario.frames[0];
+ for(const candidate of scenario.frames){if(candidate.atMs<=at)frame=candidate;else break;}
+ const r=enabled?(frame.readings?.[String(direction)]??null):null;
+ $('elapsed').textContent=(at/1000).toFixed(1)+' 秒';
+ $('status').textContent=!enabled?'未启用':r?'已接收后台灯态':'暂无有效灯态或数据已过期';
+ $('status').classList.toggle('fresh',!!r);
+ document.querySelectorAll('#directions button').forEach(button=>button.disabled=!enabled);
+ $('reading').textContent=r?r.label+(r.distance_m>=0?' · '+r.distance_m+'米':''):'—';
+ for(const id of ['lamp','arrow','seconds'])$(id).hidden=!r;
+ $('idle').hidden=!!r;
+ if(r){$('lamp').style.background={2:'#f14545',4:'#2dd48b',8:'#f0b83f'}[r.wire_status];$('seconds').textContent=r.seconds;$('arrow').textContent=arrows[r.direction];}
+ $('result').textContent=scenario.description??scenario.title;
+ const packet={v:2,nav_active:0,tl_s:r?.seconds??-1,tl_status:r?.wire_status??-1};
+ if(r)Object.assign(packet,{tl_src:2,tl_dir:r.direction,tl_ttl_ms:r.remaining_ttl_ms});
+ $('packet').textContent=JSON.stringify(packet,null,2);
+}
+function chooseScenario(id){scenario=data.scenarios.find(s=>s.id===id);$('time').max=Math.max(...scenario.frames.map(f=>f.atMs));$('time').value=0;document.querySelectorAll('#scenarios button').forEach(b=>b.classList.toggle('active',b.dataset.scenario===id));playing=false;render();}
+document.querySelectorAll('#directions button').forEach(button=>button.addEventListener('click',()=>{direction=Number(button.dataset.dir);document.querySelectorAll('#directions button').forEach(b=>{const d=Number(b.dataset.dir);b.classList.toggle('active',d===direction);b.textContent=(d===direction?'●':'')+directionLabels[d];});render();}));
+$('enabled').addEventListener('change',render);
+$('time').addEventListener('input',()=>{playing=false;render();});
+$('restart').addEventListener('click',()=>{if(!scenario)return;$('time').value=0;playing=true;playOrigin=performance.now();render();});
+$('openHint').addEventListener('click',()=>{$('openNote').hidden=!$('openNote').hidden;});
+function tick(now){if(playing&&scenario){const end=Number($('time').max),at=Math.min(end,Math.floor((now-playOrigin)/250)*250);$('time').value=at;render();if(at>=end)playing=false;}requestAnimationFrame(tick);}requestAnimationFrame(tick);
+const vectorsRequest=window.TRAFFIC_PILOT_VECTORS?Promise.resolve(window.TRAFFIC_PILOT_VECTORS):fetch('policy-vectors.json').then(r=>{if(!r.ok)throw new Error('策略回放文件未就绪');return r.json();});
+vectorsRequest.then(value=>{data=value;for(const s of data.scenarios){const b=document.createElement('button');b.textContent=s.title;b.dataset.scenario=s.id;b.addEventListener('click',()=>chooseScenario(s.id));$('scenarios').appendChild(b);}chooseScenario(data.scenarios[0].id);}).catch(error=>{$('status').textContent='回放文件尚未生成';$('result').textContent=error.message;});
+const statusRequest=window.TRAFFIC_PILOT_BUILD?Promise.resolve(window.TRAFFIC_PILOT_BUILD):fetch('build-status.json').then(r=>r.ok?r.json():null);
+statusRequest.then(status=>{if(status)$('buildStatus').textContent=status.summary;}).catch(()=>{});
+</script>
+</body></html>

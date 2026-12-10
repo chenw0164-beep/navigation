@@ -1,0 +1,8 @@
+{
+  "modelVersion": "6.26.9",
+  "dependencies": {},
+  "execution": {},
+  "logging": { "level": "info" },
+  "debugging": { "stacktrace": false },
+  "nodeOptions": { "maxOldSpaceSize": 8192 }
+}
