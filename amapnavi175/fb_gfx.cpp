@@ -2,35 +2,70 @@
 
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
 #include <string.h>
 
 #include "panel_co5300.h"
 
-// 8 行 * 466 像素 = 3728 像素 = 7456 字节 (< 8KB, 双 DMA 缓冲共 14.9KB)
-static constexpr int BAND_H = 8;
+// 16 行 * 466 像素 = 7456 像素 = 14912 字节 (双 DMA 缓冲共 29.8KB, 减半 SPI 事务开销)
+static constexpr int BAND_H = 16;
+
+static void ensureInnerLut();
 
 bool FbGfx::begin() {
   const size_t fbBytes = (size_t)PANEL_W * PANEL_H * 2;
-  _fb = (uint16_t*)heap_caps_aligned_alloc(
+  _fbPool[0] = (uint16_t*)heap_caps_aligned_alloc(
       16, fbBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (_fb == nullptr) {
-    Serial.println("[FB] PSRAM framebuffer alloc failed, fallback to internal");
-    _fb = (uint16_t*)heap_caps_aligned_alloc(
+  if (_fbPool[0] == nullptr) {
+    Serial.println("[FB] PSRAM framebuffer[0] alloc failed, fallback to internal");
+    _fbPool[0] = (uint16_t*)heap_caps_aligned_alloc(
         16, fbBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   }
+  _fbPool[1] = (uint16_t*)heap_caps_aligned_alloc(
+      16, fbBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
   const size_t bandBytes = (size_t)PANEL_W * BAND_H * 2;
   for (int i = 0; i < 2; ++i) {
     _band[i] = (uint16_t*)heap_caps_aligned_alloc(
         16, bandBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
   }
-  if (_fb == nullptr || _band[0] == nullptr || _band[1] == nullptr) {
+  if (_fbPool[0] == nullptr || _band[0] == nullptr || _band[1] == nullptr) {
     Serial.println("[FB] framebuffer or DMA band alloc failed");
     return false;
   }
-  memset(_fb, 0, fbBytes);
-  Serial.printf("[FB] %dx%d fb=%p (psram=%d) bands=%p/%p (%u B each)\n",
-                PANEL_W, PANEL_H, _fb, (int)esp_ptr_external_ram(_fb),
+  memset(_fbPool[0], 0, fbBytes);
+  if (_fbPool[1] != nullptr) {
+    memset(_fbPool[1], 0, fbBytes);
+  }
+  _drawIdx = 0;
+  _lastSubmittedIdx = 0;
+  _fb = _fbPool[0];
+
+  // Pre-build overspeed edge LUT once on init so Core 0 flush task never allocates lazily
+  ensureInnerLut();
+
+  // Launch Core 0 async QSPI flush worker (priority 2 < NimBLE host priority 5 -> zero BLE starvation)
+  _asyncReady = false;
+  _flushBusy = false;
+  if (_fbPool[1] != nullptr) {
+    SemaphoreHandle_t reqSem = xSemaphoreCreateBinary();
+    SemaphoreHandle_t doneSem = xSemaphoreCreateBinary();
+    TaskHandle_t task = nullptr;
+    if (reqSem != nullptr && doneSem != nullptr) {
+      _flushReqSem = reqSem;
+      _flushDoneSem = doneSem;
+      if (xTaskCreatePinnedToCore(flushTaskEntry, "lcd_flush", 4096, this, 2, &task, 0) == pdPASS) {
+        _flushTask = task;
+        _asyncReady = true;
+      }
+    }
+  }
+
+  Serial.printf("[FB] %dx%d fb0=%p fb1=%p (psram=%d, async=%d) bands=%p/%p (%u B each)\n",
+                PANEL_W, PANEL_H, _fbPool[0], _fbPool[1],
+                (int)esp_ptr_external_ram(_fbPool[0]), (int)_asyncReady,
                 _band[0], _band[1], (unsigned)bandBytes);
   _dirty = true;
   return true;
@@ -203,78 +238,251 @@ void FbGfx::setOverspeedEdge(uint8_t intensity) {
 }
 
 static int16_t s_innerHalf[PANEL_H];
+static int16_t s_outerHalf[PANEL_H];
+static constexpr int kQuadDim = PANEL_CX + 1;   // 234 (abs(dx/dy) in 0..233)
+static uint8_t* s_uQuad = nullptr;
 static bool s_innerLutReady = false;
+
+static uint8_t  s_aLut[256];
+static uint8_t  s_tgLut[256];
+static uint8_t  s_tbLut[256];
+static uint16_t s_zeroOutLut[256];
+static uint16_t s_bgOutLut[256];
+static int16_t  s_lutEdgeGain = -1;
+static uint32_t s_lutFastBg = 0xFFFFFFFFu;
+
+static inline uint16_t blendEdgeFromU(uint16_t v, uint32_t a,
+                                      uint32_t tg, uint32_t tb) {
+  if (a > 0u) {
+    const uint32_t tr = 31u;
+    const uint32_t sr = (v >> 11) & 0x1Fu;
+    const uint32_t sg = (v >> 5) & 0x3Fu;
+    const uint32_t sb = v & 0x1Fu;
+    const uint32_t inv = 256u - a;
+    uint32_t or_ = (sr * inv + tr * a + 128u) >> 8;
+    uint32_t og_ = (sg * inv + tg * a + 128u) >> 8;
+    uint32_t ob_ = (sb * inv + tb * a + 128u) >> 8;
+    if (or_ > 31u) or_ = 31u;
+    if (og_ > 63u) og_ = 63u;
+    if (ob_ > 31u) ob_ = 31u;
+    v = (uint16_t)((or_ << 11) | (og_ << 5) | ob_);
+  }
+  return (uint16_t)((v >> 8) | (v << 8));
+}
+
+// 超速红圈几何常量：按用户排版保存收窄至 20px 精致外圈光环 (R=213..233)，完全避开 HUD 且内圆 83.6% 走极速拷贝
+static constexpr int32_t kEdgeInnerR  = 213;
+static constexpr int32_t kEdgeOuterR  = 233;
+static constexpr int32_t kEdgeInnerR2 = kEdgeInnerR * kEdgeInnerR;        // 45369
+static constexpr int32_t kEdgeOuterR2 = kEdgeOuterR * kEdgeOuterR;        // 54289
+static constexpr int32_t kEdgeSpanR2  = kEdgeOuterR2 - kEdgeInnerR2;      // 8920
+static constexpr uint32_t kEdgeUScale = 1874u;                            // round(255 * 65536 / 8920)
+
+static inline uint32_t edgeAlphaBaseFromU(uint32_t u) {
+  // 20px 细环增强梯度：内缘平滑羽化，外沿 ~10px 饱满醒目（暗色/浅色主题均清晰）
+  uint32_t quad = (u * u) >> 8;
+  uint32_t alphaBase = (u * 140u + quad * 116u) >> 8;
+  if (u > 190u) {
+    alphaBase += (u - 190u) * 2u;
+    if (alphaBase > 255u) alphaBase = 255u;
+  }
+  return alphaBase;
+}
 
 static void ensureInnerLut() {
   if (s_innerLutReady) return;
   constexpr int32_t kCy = PANEL_CY;
-  constexpr int32_t kInnerR2 = 163 * 163;
+  constexpr int32_t kClipR2 = 235 * 235;  // 2px 越界余量防圆边黑缝，跳过四个黑角
   for (int y = 0; y < PANEL_H; ++y) {
     const int32_t dy = y - kCy;
-    const int32_t rem = kInnerR2 - dy * dy;
-    if (rem <= 0) {
+    const int32_t dy2 = dy * dy;
+    const int32_t remIn = kEdgeInnerR2 - dy2;
+    if (remIn <= 0) {
       s_innerHalf[y] = -1;
     } else {
       int32_t r = 0;
-      while ((r + 1) * (r + 1) <= rem) ++r;
+      while ((r + 1) * (r + 1) <= remIn) ++r;
       s_innerHalf[y] = (int16_t)r;
+    }
+    const int32_t remOut = kClipR2 - dy2;
+    if (remOut <= 0) {
+      s_outerHalf[y] = -1;
+    } else {
+      int32_t r = 0;
+      while ((r + 1) * (r + 1) <= remOut) ++r;
+      if (r > PANEL_CX) r = PANEL_CX;
+      s_outerHalf[y] = (int16_t)r;
+    }
+  }
+  s_uQuad = (uint8_t*)heap_caps_malloc((size_t)kQuadDim * kQuadDim,
+                                       MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (s_uQuad == nullptr) {
+    s_uQuad = (uint8_t*)malloc((size_t)kQuadDim * kQuadDim);
+  }
+  if (s_uQuad != nullptr) {
+    for (int32_t ady = 0; ady < kQuadDim; ++ady) {
+      const int32_t dy2 = ady * ady;
+      uint8_t* row = s_uQuad + (size_t)ady * kQuadDim;
+      for (int32_t adx = 0; adx < kQuadDim; ++adx) {
+        const int32_t dist2 = adx * adx + dy2;
+        if (dist2 <= kEdgeInnerR2) {
+          row[adx] = 0u;
+        } else {
+          int32_t t = dist2 - kEdgeInnerR2;
+          if (t > kEdgeSpanR2) t = kEdgeSpanR2;
+          uint32_t u = ((uint32_t)t * kEdgeUScale) >> 16;
+          if (u > 255u) u = 255u;
+          row[adx] = (uint8_t)u;
+        }
+      }
     }
   }
   s_innerLutReady = true;
 }
 
+static void prepareEdgeFrameLuts(uint32_t edgeGain, uint16_t fastBg) {
+  if (s_lutEdgeGain == (int16_t)edgeGain && s_lutFastBg == (uint32_t)fastBg) return;
+  s_lutEdgeGain = (int16_t)edgeGain;
+  s_lutFastBg = (uint32_t)fastBg;
+  for (uint32_t u = 0u; u < 256u; ++u) {
+    const uint32_t alphaBase = edgeAlphaBaseFromU(u);
+    const uint32_t a = (alphaBase * edgeGain + 128u) >> 8;
+    const uint32_t tg = (u > 215u) ? ((u - 215u) >> 3) : 1u;
+    const uint32_t tb = (u > 215u) ? ((u - 215u) >> 4) : 1u;
+    s_aLut[u] = (uint8_t)a;
+    s_tgLut[u] = (uint8_t)tg;
+    s_tbLut[u] = (uint8_t)tb;
+    s_zeroOutLut[u] = blendEdgeFromU(0x0000u, a, tg, tb);
+    s_bgOutLut[u]   = blendEdgeFromU(fastBg,  a, tg, tb);
+  }
+}
+
 static inline uint16_t blendEdgePixel(uint16_t v, int32_t dist2,
                                       uint32_t edgeGain) {
-  constexpr int32_t kInnerR2 = 163 * 163;
-  constexpr int32_t kOuterR2 = 233 * 233;
-  constexpr int32_t kSpanR2  = kOuterR2 - kInnerR2;   // 27720
-  if (dist2 > kInnerR2) {
-    int32_t t = dist2 - kInnerR2;
-    if (t > kSpanR2) t = kSpanR2;
-    uint32_t u = ((uint32_t)t * 603u) >> 16;   // 近似 t * 255 / 27720，无除法
+  if (dist2 > kEdgeInnerR2) {
+    int32_t t = dist2 - kEdgeInnerR2;
+    if (t > kEdgeSpanR2) t = kEdgeSpanR2;
+    uint32_t u = ((uint32_t)t * kEdgeUScale) >> 16;
     if (u > 255u) u = 255u;
-    uint32_t alphaBase = (u * u) >> 8;
-    if (u > 224u) {
-      alphaBase += (u - 224u) * 2u;
-      if (alphaBase > 255u) alphaBase = 255u;
-    }
+    const uint32_t alphaBase = edgeAlphaBaseFromU(u);
     const uint32_t a = (alphaBase * edgeGain + 128u) >> 8;
     if (a > 0u) {
-      const uint32_t tr = 31u;
       const uint32_t tg = (u > 215u) ? ((u - 215u) >> 3) : 1u;
       const uint32_t tb = (u > 215u) ? ((u - 215u) >> 4) : 1u;
-      const uint32_t sr = (v >> 11) & 0x1Fu;
-      const uint32_t sg = (v >> 5) & 0x3Fu;
-      const uint32_t sb = v & 0x1Fu;
-      const uint32_t inv = 256u - a;
-      uint32_t or_ = (sr * inv + tr * a + 128u) >> 8;
-      uint32_t og_ = (sg * inv + tg * a + 128u) >> 8;
-      uint32_t ob_ = (sb * inv + tb * a + 128u) >> 8;
-      if (or_ > 31u) or_ = 31u;
-      if (og_ > 63u) og_ = 63u;
-      if (ob_ > 31u) ob_ = 31u;
-      v = (uint16_t)((or_ << 11) | (og_ << 5) | ob_);
+      return blendEdgeFromU(v, a, tg, tb);
     }
   }
   return (uint16_t)((v >> 8) | (v << 8));
 }
 
+void FbGfx::flushTaskEntry(void* arg) {
+  static_cast<FbGfx*>(arg)->flushTaskLoop();
+}
+
+void FbGfx::flushTaskLoop() {
+  SemaphoreHandle_t reqSem = static_cast<SemaphoreHandle_t>(_flushReqSem);
+  SemaphoreHandle_t doneSem = static_cast<SemaphoreHandle_t>(_flushDoneSem);
+  for (;;) {
+    if (xSemaphoreTake(reqSem, portMAX_DELAY) == pdTRUE) {
+      const uint16_t* src = _reqFb;
+      const uint8_t edge = _reqEdge;
+      const uint32_t t0 = micros();
+      if (src != nullptr && panelIsDisplayOn()) {
+        flushBufferBlocking(src, edge);
+      }
+      _lastAsyncFlushUs = (uint32_t)(micros() - t0);
+      xSemaphoreGive(doneSem);
+    }
+  }
+}
+
+void FbGfx::waitFlushDone() {
+  if (!_flushBusy || _flushDoneSem == nullptr) return;
+  xSemaphoreTake(static_cast<SemaphoreHandle_t>(_flushDoneSem), portMAX_DELAY);
+  _flushBusy = false;
+}
+
+void FbGfx::syncBackToFront() {
+  waitFlushDone();
+  if (_fbPool[_lastSubmittedIdx] != nullptr) {
+    _drawIdx = _lastSubmittedIdx;
+    _fb = _fbPool[_drawIdx];
+  }
+}
+
 void FbGfx::flush() {
   if (!_dirty || _fb == nullptr || _band[0] == nullptr || _band[1] == nullptr) return;
+  waitFlushDone();
   if (!panelIsDisplayOn()) return;
   _dirty = false;
+  _lastSubmittedIdx = _drawIdx;
+  const uint32_t t0 = micros();
+  flushBufferBlocking(_fb, _edgeIntensity);
+  _lastAsyncFlushUs = (uint32_t)(micros() - t0);
+}
 
-  const uint32_t edgeGain = (uint32_t)_edgeIntensity;
+void FbGfx::flushAsync() {
+  if (!_dirty || _fb == nullptr || _band[0] == nullptr || _band[1] == nullptr) return;
+  if (!_asyncReady) {
+    flush();
+    return;
+  }
+  waitFlushDone();
+  if (!panelIsDisplayOn()) return;
+  const uint8_t submitIdx = _drawIdx;
+  _lastSubmittedIdx = submitIdx;
+  _reqFb = _fbPool[submitIdx];
+  _reqEdge = _edgeIntensity;
+  _dirty = false;
+  // Swap drawing target to the idle buffer so Core 1 can draw frame N+1 while Core 0 flushes frame N
+  _drawIdx = (uint8_t)(submitIdx ^ 1u);
+  _fb = _fbPool[_drawIdx];
+  _flushBusy = true;
+  xSemaphoreGive(static_cast<SemaphoreHandle_t>(_flushReqSem));
+}
+
+void FbGfx::reblendFrontAsync() {
+  if (!_dirty || _band[0] == nullptr || _band[1] == nullptr) return;
+  const uint16_t* front = frontBuffer();
+  if (front == nullptr) return;
+  if (!_asyncReady) {
+    waitFlushDone();
+    if (!panelIsDisplayOn()) return;
+    _dirty = false;
+    const uint32_t t0 = micros();
+    flushBufferBlocking(front, _edgeIntensity);
+    _lastAsyncFlushUs = (uint32_t)(micros() - t0);
+    return;
+  }
+  waitFlushDone();
+  if (!panelIsDisplayOn()) return;
+  _reqFb = front;
+  _reqEdge = _edgeIntensity;
+  _dirty = false;
+  _flushBusy = true;
+  xSemaphoreGive(static_cast<SemaphoreHandle_t>(_flushReqSem));
+}
+
+void FbGfx::flushBufferBlocking(const uint16_t* fbSrc, uint8_t edgeIntensity) {
+  if (fbSrc == nullptr || _band[0] == nullptr || _band[1] == nullptr) return;
+  if (!panelIsDisplayOn()) return;
+
+  const uint32_t edgeGain = (uint32_t)edgeIntensity;
   constexpr int32_t kCx = PANEL_CX;
   constexpr int32_t kCy = PANEL_CY;
-  if (edgeGain > 0u) ensureInnerLut();
+  uint16_t fastBg = 0x0000u;
+  if (edgeGain > 0u) {
+    ensureInnerLut();
+    fastBg = fbSrc[(size_t)PANEL_CY * PANEL_W + 40];
+    prepareEdgeFrameLuts(edgeGain, fastBg);
+  }
 
   const bool fast = panelBeginFrame();
   int bi = 0;
 
   for (int y = 0; y < PANEL_H; y += BAND_H) {
     const int rows = (y + BAND_H > PANEL_H) ? (PANEL_H - y) : BAND_H;
-    const uint16_t* src = _fb + (size_t)y * PANEL_W;
+    const uint16_t* src = fbSrc + (size_t)y * PANEL_W;
     uint16_t* dst = _band[fast ? bi : 0];
 
     if (edgeGain == 0u) {
@@ -284,6 +492,78 @@ void FbGfx::flush() {
       for (int i = 0; i < n2; ++i) {
         const uint32_t v = s32[i];
         d32[i] = ((v & 0x00FF00FFu) << 8) | ((v >> 8) & 0x00FF00FFu);
+      }
+    } else if (s_uQuad != nullptr) {
+      for (int row = 0; row < rows; ++row) {
+        const int yy = y + row;
+        const int32_t ady = (yy >= kCy) ? (yy - kCy) : (kCy - yy);
+        const uint8_t* uRow = s_uQuad + (size_t)ady * kQuadDim;
+        const uint16_t* srcRow = src + (size_t)row * PANEL_W;
+        uint16_t* dstRow = dst + (size_t)row * PANEL_W;
+        const int16_t outHalf = s_outerHalf[yy];
+        if (outHalf < 0) {
+          memset(dstRow, 0, PANEL_W * sizeof(uint16_t));
+          continue;
+        }
+        int oxL = (int)(kCx - outHalf);
+        int oxR = (int)(kCx + outHalf);
+        if (oxL < 0) oxL = 0;
+        if (oxR > PANEL_W - 1) oxR = PANEL_W - 1;
+        if (oxL > 0) memset(dstRow, 0, (size_t)oxL * sizeof(uint16_t));
+        if (oxR + 1 < PANEL_W) {
+          memset(dstRow + oxR + 1, 0, (size_t)(PANEL_W - 1 - oxR) * sizeof(uint16_t));
+        }
+
+        auto blendSpan = [&](int xFrom, int xToExcl) {
+          for (int x = xFrom; x < xToExcl; ++x) {
+            const uint16_t v = srcRow[x];
+            const uint8_t u = uRow[(x >= kCx) ? (x - kCx) : (kCx - x)];
+            if (v == 0u) {
+              dstRow[x] = s_zeroOutLut[u];
+            } else if (v == fastBg) {
+              dstRow[x] = s_bgOutLut[u];
+            } else {
+              const uint32_t a = s_aLut[u];
+              if (a == 0u) {
+                dstRow[x] = (uint16_t)((v >> 8) | (v << 8));
+              } else {
+                dstRow[x] = blendEdgeFromU(v, a, s_tgLut[u], s_tbLut[u]);
+              }
+            }
+          }
+        };
+
+        const int16_t half = s_innerHalf[yy];
+        if (half <= 0) {
+          blendSpan(oxL, oxR + 1);
+        } else {
+          int xL = (int)(kCx - half);
+          int xR = (int)(kCx + half);
+          if (xL < oxL) xL = oxL;
+          if (xR > oxR) xR = oxR;
+          blendSpan(oxL, xL);
+          // 内圆无红光区域直接批量双像素字节交换 (跳过约 49% 屏幕像素)
+          int x = xL;
+          if ((x & 1) && x <= xR) {
+            const uint16_t v = srcRow[x];
+            dstRow[x] = (uint16_t)((v >> 8) | (v << 8));
+            ++x;
+          }
+          const int xEvenEnd = (xR + 1) & ~1;
+          const uint32_t* s32 = (const uint32_t*)(srcRow + x);
+          uint32_t* d32 = (uint32_t*)(dstRow + x);
+          const int pairs = (xEvenEnd - x) >> 1;
+          for (int i = 0; i < pairs; ++i) {
+            const uint32_t v = s32[i];
+            d32[i] = ((v & 0x00FF00FFu) << 8) | ((v >> 8) & 0x00FF00FFu);
+          }
+          x = xEvenEnd;
+          if (x <= xR) {
+            const uint16_t v = srcRow[x];
+            dstRow[x] = (uint16_t)((v >> 8) | (v << 8));
+          }
+          blendSpan(xR + 1, oxR + 1);
+        }
       }
     } else {
       for (int row = 0; row < rows; ++row) {
@@ -307,7 +587,6 @@ void FbGfx::flush() {
             const int32_t dx = x - kCx;
             dstRow[x] = blendEdgePixel(srcRow[x], dx * dx + dy2, edgeGain);
           }
-          // 内圆无红光区域直接批量双像素字节交换 (跳过约 49% 屏幕像素)
           int x = xL;
           if ((x & 1) && x <= xR) {
             const uint16_t v = srcRow[x];

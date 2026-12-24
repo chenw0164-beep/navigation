@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 public final class LocalBridge {
     public static final String ACTION = "com.example.myapplication.action.TRAFFIC_PILOT_DATA";
     public static final String RECEIVER_PACKAGE = "com.example.myapplication";
+    public static final String ROUNDCAST_PACKAGE = "com.roundmap.link175";
     public static final String PERMISSION = "com.example.myapplication.permission.TRAFFIC_PILOT_BRIDGE";
     private static final Object LOCK = new Object();
     private static Context context;
@@ -170,18 +171,23 @@ public final class LocalBridge {
         }
     }
 
-    private static void emitLocked(String payload) {
+    private static void emitToPackage(String pkg, String payload) {
         try {
-            if (context == null || payload == null
-                    || payload.getBytes(StandardCharsets.UTF_8).length > BridgePayload.MAX_PAYLOAD_BYTES) return;
-            Intent intent = new Intent(ACTION).setPackage(RECEIVER_PACKAGE);
+            Intent intent = new Intent(ACTION).setPackage(pkg);
             intent.putExtra("payload", payload);
             intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             // Explicit package plus receiver permission prevents unrestricted broadcast delivery.
-            // The AMAP receiver also requires this same signature permission from the sender.
+            // Receivers also require this same signature permission from the sender.
             context.sendBroadcast(intent, PERMISSION);
         } catch (Throwable ignored) {
             // Receiver absent, permission mismatch or stopped app: preserve original SDK behavior.
         }
+    }
+
+    private static void emitLocked(String payload) {
+        if (context == null || payload == null
+                || payload.getBytes(StandardCharsets.UTF_8).length > BridgePayload.MAX_PAYLOAD_BYTES) return;
+        emitToPackage(RECEIVER_PACKAGE, payload);
+        emitToPackage(ROUNDCAST_PACKAGE, payload);
     }
 }

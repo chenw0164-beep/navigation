@@ -18,7 +18,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.1.0"
-BRIDGE_REVISION = "v8.0"
+BRIDGE_REVISION = "v8.1"
 BASE = ROOT.parent / "research/traffic-light-pilot-20261204/nav_v3.1.0_20261203_2051.apk"
 BASE_SHA = "3ab9f991a0839de7a6023184d1f9f83559810eb732c44a62966dbab333f564d6"
 SDK = Path("F:/AndroidStudio/SDK")

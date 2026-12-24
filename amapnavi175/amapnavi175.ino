@@ -27,6 +27,8 @@
 #include "ui_round.h"
 #include "road_render.h"
 #include "map_data.h"
+#include "live_map_parse.h"
+#include "live_map_render.h"
 #include <Wire.h>
 #include <esp_sleep.h>
 #include <SD_MMC.h>
@@ -37,17 +39,17 @@
 // ---------------------------------------------------------------------------
 // 与鸿蒙端(精确过滤 NaviRelay-175)和安卓端(前缀 NaviRelay-)完全匹配
 static const char* kDeviceName   = "NaviRelay-175";
-static const char* kFwVersion    = "1.5.19-hud-175";
+static const char* kFwVersion    = "1.5.46-hud-175-dualcore";
 static const char* kServiceUuid  = "0000ffe0-0000-1000-8000-00805f9b34fb";
 static const char* kJsonUuid     = "0000ffe1-0000-1000-8000-00805f9b34fb";
 static const char* kBinUuid      = "0000ffe2-0000-1000-8000-00805f9b34fb";
 
 static constexpr uint16_t kMtuTarget    = 517;
 static constexpr uint32_t kNavTimeoutMs = 30000;   // 30s 无快照才回待机
-static constexpr bool kRoadmap  = false;           // 路网页 + SD 卡地图
+static constexpr bool kRoadmap  = true;            // BLE LiveMap 实时矢量路网页（启动零 SD 挂载）
 static constexpr bool kPowerOff = false;           // BOOT 长按关机 (深睡)
 static constexpr uint32_t kBlankAfterMs = 1800000; // 待机 30 分钟才熄屏
-static constexpr uint32_t kUiIntervalMs = 25;
+static constexpr uint32_t kUiIntervalMs = 16;
 
 static constexpr bool kDebugJson = false;
 static uint32_t g_lastSummaryMs = 0;
@@ -76,10 +78,76 @@ static uint8_t  g_binTmp[512];
 
 static portMUX_TYPE g_rxMux = portMUX_INITIALIZER_UNLOCKED;
 
+static int8_t   g_lastRemoteTheme  = -1; // -1=unset, 0=light, 1=dark
+static int16_t  g_lastRemoteBright = -1; // -1=unset, 15..100
+static int32_t  g_lastThemeRev     = -1;
+static int32_t  g_lastBrightRev    = -1;
+static int32_t  g_lastLayoutRev    = -1; // 基线同步后仅在 App 主动点击递增时切页
+static int32_t  g_lastFovRev       = -1; // 基线同步后 App 调整路网视野时重置双指缩放基线
+static uint8_t  g_view3dPitchDeg   = 44; // 已保存的 3D 俯仰倾角 (0=纯2D, 44=经典3D, 0..60可由App实时同步)
+static bool     g_hasRemoteNavStyle = false;
+static uint8_t  g_navStyle         = 1;  // 1=导航页(UI_ROADMAP), 2=经典版(UI_NAV)
+static constexpr uint8_t kPageSlotCount = 4;
+// 4 页循环: 0=主页(UI_STANDBY) -> 1=导航页(UI_ROADMAP) -> 2=经典版(UI_NAV) -> 3=巡航页(UI_CRUISE) -> 0
+static uint8_t  g_pageSlot         = 0;
+static bool     g_wasDataActive    = false;
+static NimBLECharacteristic* g_chJson = nullptr;
+static uint16_t g_zoomX100         = 100; // 40..260 (two-finger pinch free zoom)
+static uint16_t g_pinchBaseZoom    = 100;
+static bool     g_pinchActive      = false;
+static uint16_t g_zoomSyncTarget   = 0;
+static uint32_t g_zoomSyncWaitUntilMs = 0;
+static uint32_t g_zoomChangedMs    = 0;
+static uint32_t g_lastZoomNotifyMs = 0;
+
+static const char* pageSlotName(uint8_t slot) {
+  switch (slot % kPageSlotCount) {
+    case 0: return "home";
+    case 1: return "roadmap";
+    case 2: return "classic";
+    default: return "cruise";
+  }
+}
+
+static void notifyPageToPhone() {
+  if (g_connHandle == kNoConnection || g_chJson == nullptr) return;
+  char msg[36];
+  snprintf(msg, sizeof(msg), "{\"page\":\"%s\"}", pageSlotName(g_pageSlot));
+  g_chJson->notify((const uint8_t*)msg, strlen(msg), g_connHandle);
+}
+
+static void notifyJsonToPhone(const char* msg) {
+  if (!msg || !msg[0] || g_connHandle == kNoConnection || g_chJson == nullptr) return;
+  g_chJson->notify((const uint8_t*)msg, strlen(msg), g_connHandle);
+}
+
+static void notifyZoomToPhone(bool force) {
+  if (g_connHandle == kNoConnection || g_chJson == nullptr) return;
+  const uint32_t now = millis();
+  if (!force && (uint32_t)(now - g_lastZoomNotifyMs) < 220u) return;
+  g_lastZoomNotifyMs = now;
+  char msg[32];
+  snprintf(msg, sizeof(msg), "{\"zoom\":%u}", (unsigned)g_zoomX100);
+  g_chJson->notify((const uint8_t*)msg, strlen(msg), g_connHandle);
+}
+
 static void resetIncomingSession() {
   jsonRxReset(&g_jsonRx);
   g_binStageLen = 0;
   g_binHead = g_binTail = 0;
+  g_lastRemoteTheme = -1;
+  g_lastRemoteBright = -1;
+  g_lastThemeRev = -1;
+  g_lastBrightRev = -1;
+  g_lastLayoutRev = -1;
+  g_lastFovRev = -1;
+  g_hasRemoteNavStyle = false;
+  g_zoomX100 = 100;
+  g_pinchBaseZoom = 100;
+  g_pinchActive = false;
+  g_zoomSyncTarget = 0;
+  g_zoomSyncWaitUntilMs = 0;
+  g_zoomChangedMs = 0;
 }
 
 static void pushBinPacket(const uint8_t* pkt, uint16_t len) {
@@ -143,7 +211,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     resetIncomingSession();
     g_connHandle = handle;
     portEXIT_CRITICAL(&g_rxMux);
-    srv->updateConnParams(handle, 12, 24, 0, 400);
+    srv->updateConnParams(handle, 6, 12, 0, 400);
     Serial.println("[BLE] app connected");
   }
   void onDisconnect(NimBLEServer* srv, NimBLEConnInfo& info, int reason) override {
@@ -193,6 +261,8 @@ static PilotTrafficLight g_pilotLight;
 static CruiseValue g_cruiseSpeed, g_cruiseLimit, g_cruiseCamera;
 static CruiseOverspeed g_cruiseOverspeed;
 static CruiseOverspeed g_navOverspeed;
+static OsmSignalApproach g_osmSignal;
+static LiveMapFrame g_liveMap;
 static int32_t  g_routeTotalM = -1;
 static uint8_t  g_routeTrafficN = 0;
 static uint8_t  g_routeTraffic[NAVI_MAX_TRAFFIC_BAR] = {0};
@@ -203,6 +273,32 @@ static NavigationEndPolicy g_routeEnd;
 static bool g_cruisePage = false;
 static bool g_roadPage = false;
 static uint32_t g_navSeenMs = 0;
+static uint8_t  g_bright = 100;
+static bool     g_roadDirty = true;
+static bool     g_remotePowerOffReq = false;
+
+static void setBrightness(uint8_t v);
+static void setScreenOff(bool off);
+
+static void setPageSlot(uint8_t slot, const char* reason, bool notifyPhone = true) {
+  slot = (uint8_t)(slot % kPageSlotCount);
+  g_pageSlot = slot;
+  g_roadPage = (slot == 1u);
+  g_cruisePage = (slot == 3u);
+  if (slot == 1u) g_roadDirty = true;
+  uiForceRedraw();
+  Serial.printf("[UI] page -> %s (slot=%u, %s)\n", pageSlotName(slot), (unsigned)slot, reason);
+  if (notifyPhone) notifyPageToPhone();
+}
+
+static int8_t layoutWireToSlot(const char* lay) {
+  if (!lay || !lay[0]) return -1;
+  if (!strcmp(lay, "home") || !strcmp(lay, "classic_clock")) return 0;
+  if (!strcmp(lay, "roadmap") || !strcmp(lay, "nav")) return 1;
+  if (!strcmp(lay, "classic_nav") || !strcmp(lay, "classic")) return 2;
+  if (!strcmp(lay, "classic_cruise") || !strcmp(lay, "cruise")) return 3;
+  return -1;
+}
 
 // ---------------------------------------------------------------------------
 // JSON 解析
@@ -219,6 +315,26 @@ static bool parseNavJson(const char* json, NavData& d, bool& heartbeat, bool& ex
     return false;
   }
 
+  // Remote BLE hardware shutdown command: {"cmd":"power_off"} or {"power_off":1}
+  if ((doc.containsKey("cmd") && !strcmp(doc["cmd"] | "", "power_off")) ||
+      (doc.containsKey("power_off") && (doc["power_off"] | 0) != 0)) {
+    Serial.println("[PMU] Remote BLE power_off command accepted");
+    notifyJsonToPhone("{\"power_off\":1}");
+    g_remotePowerOffReq = true;
+    heartbeat = true;
+    return true;
+  }
+
+  // Remote BLE screen-off / wake command: {"cmd":"screen_off","on":1|0} or {"screen_off":1|0}
+  if ((doc.containsKey("cmd") && !strcmp(doc["cmd"] | "", "screen_off")) ||
+      (doc.containsKey("screen_off") && !doc.containsKey("road") && !doc.containsKey("nav_active"))) {
+    const bool off = doc.containsKey("on") ? ((doc["on"] | 1) != 0) : ((doc["screen_off"] | 1) != 0);
+    setScreenOff(off);
+    notifyJsonToPhone(off ? "{\"screen_off\":1}" : "{\"screen_off\":0}");
+    heartbeat = true;
+    return true;
+  }
+
   if (doc.containsKey("tl_src") || doc.containsKey("tl_s") ||
       doc.containsKey("tl_status")) {
     pilotTrafficLightReceive(g_pilotLight, doc["tl_src"] | 0,
@@ -230,16 +346,112 @@ static bool parseNavJson(const char* json, NavData& d, bool& heartbeat, bool& ex
   heartbeat = false;
   explicitStop = (doc["nav_end"] | 0) != 0;
   if (doc.containsKey("cr_spd") || doc.containsKey("cr_ttl_ms")) {
-    cruiseReceive(g_cruiseSpeed, doc["cr_spd"] | -1, doc["cr_ttl_ms"] | 0,
-                  receivedMs, 2000, 3000, true);
+    const int32_t spdVal = doc["cr_spd"] | -1;
+    const int32_t spdTtl = doc.containsKey("cr_ttl_ms") ? (int32_t)(doc["cr_ttl_ms"] | 0)
+                                                        : (spdVal >= 0 ? 3000 : 0);
+    cruiseReceive(g_cruiseSpeed, spdVal, spdTtl, receivedMs, 2000, 3000, true);
   }
   if (doc.containsKey("cr_lim") || doc.containsKey("cr_lim_ttl_ms")) {
-    cruiseReceive(g_cruiseLimit, doc["cr_lim"] | -1, doc["cr_lim_ttl_ms"] | 0,
-                  receivedMs, 200, 5000, false);
+    const int32_t limVal = doc["cr_lim"] | -1;
+    const int32_t limTtl = doc.containsKey("cr_lim_ttl_ms") ? (int32_t)(doc["cr_lim_ttl_ms"] | 0)
+                                                            : (limVal >= 1 ? 5000 : 0);
+    cruiseReceive(g_cruiseLimit, limVal, limTtl, receivedMs, 200, 5000, false);
   }
   if (doc.containsKey("cr_cam") || doc.containsKey("cr_cam_ttl")) {
     cruiseReceive(g_cruiseCamera, doc["cr_cam"] | -1, doc["cr_cam_ttl"] | 0,
                   receivedMs, 500, 5000, false);
+  }
+  if (doc.containsKey("osm_sig_d") || doc.containsKey("osm_sig_ttl_ms")) {
+    osmSignalReceive(g_osmSignal, doc["osm_sig_d"] | -1,
+                     doc["osm_sig_ttl_ms"] | 0, receivedMs);
+  }
+  if (doc.containsKey("theme_mode")) {
+    const char* tm = doc["theme_mode"] | "";
+    const int8_t req = (!strcmp(tm, "dark")) ? 1 : (!strcmp(tm, "light") ? 0 : -1);
+    const bool hasRev = doc.containsKey("theme_rev");
+    const int32_t rev = hasRev ? (int32_t)(doc["theme_rev"] | -1) : g_lastThemeRev;
+    if (req >= 0 && (req != g_lastRemoteTheme || (hasRev && rev != g_lastThemeRev))) {
+      g_lastRemoteTheme = req;
+      if (hasRev) g_lastThemeRev = rev;
+      uiSetDark(req == 1);
+      g_roadDirty = true;
+      uiForceRedraw();
+      Serial.printf("[UI] remote theme -> %s (rev=%ld)\n", req == 1 ? "dark" : "light", (long)rev);
+    }
+  }
+  if (doc.containsKey("bright")) {
+    const int br = doc["bright"] | -1;
+    const bool hasRev = doc.containsKey("bright_rev");
+    const int32_t rev = hasRev ? (int32_t)(doc["bright_rev"] | -1) : g_lastBrightRev;
+    if (br >= 15 && br <= 100 && (br != g_lastRemoteBright || (hasRev && rev != g_lastBrightRev))) {
+      g_lastRemoteBright = (int16_t)br;
+      if (hasRev) g_lastBrightRev = rev;
+      setBrightness((uint8_t)br);
+    }
+  }
+  if (doc.containsKey("nav_style")) {
+    const char* ns = doc["nav_style"] | "";
+    if (!strcmp(ns, "classic_nav") || !strcmp(ns, "classic")) {
+      g_navStyle = 2u;
+      g_hasRemoteNavStyle = true;
+    } else if (!strcmp(ns, "roadmap") || !strcmp(ns, "nav")) {
+      g_navStyle = 1u;
+      g_hasRemoteNavStyle = true;
+    }
+  }
+  if (doc.containsKey("ui_layout")) {
+    const char* lay = doc["ui_layout"] | "";
+    const int8_t targetSlot = layoutWireToSlot(lay);
+    if (!g_hasRemoteNavStyle) {
+      if (targetSlot == 1) { g_navStyle = 1u; g_hasRemoteNavStyle = true; }
+      else if (targetSlot == 2) { g_navStyle = 2u; g_hasRemoteNavStyle = true; }
+    }
+    const bool hasRev = doc.containsKey("layout_rev");
+    const int32_t rev = hasRev ? (int32_t)(doc["layout_rev"] | 0) : -1;
+    if (targetSlot >= 0 && hasRev) {
+      if (g_lastLayoutRev < 0) {
+        // 首次连接建立版本基线，保持开机默认主页不被抢占
+        g_lastLayoutRev = rev;
+      } else if (rev != g_lastLayoutRev) {
+        g_lastLayoutRev = rev;
+        g_routeEnd.notice = NavEndNotice::None;
+        setPageSlot((uint8_t)targetSlot, "app");
+      }
+    }
+  }
+  if (doc.containsKey("fov_rev")) {
+    const int32_t rev = (int32_t)(doc["fov_rev"] | 0);
+    if (g_lastFovRev < 0) {
+      g_lastFovRev = rev;
+    } else if (rev != g_lastFovRev) {
+      g_lastFovRev = rev;
+      g_pinchActive = false;
+      g_zoomX100 = 100u;
+      g_zoomSyncTarget = 0u;
+      g_zoomSyncWaitUntilMs = 0u;
+      g_zoomChangedMs = receivedMs;
+      g_roadDirty = true;
+      Serial.printf("[UI] remote fov updated -> zoom reset 100%% (rev=%ld)\n", (long)rev);
+    }
+  }
+  if (doc.containsKey("view3d_pitch")) {
+    int p = (int)(doc["view3d_pitch"] | 44);
+    if (p < 0) p = 0;
+    if (p > 60) p = 60;
+    if ((uint8_t)p != g_view3dPitchDeg) {
+      g_view3dPitchDeg = (uint8_t)p;
+      g_roadDirty = true;
+      Serial.printf("[UI] remote view3d_pitch=%u\n", (unsigned)g_view3dPitchDeg);
+    }
+  }
+  {
+    const double la = doc["lat"] | -999.0;
+    const double lo = doc["lon"] | -999.0;
+    if (la > -90.0 && la < 90.0 && lo > -180.0 && lo < 180.0) {
+      d.lat = la;
+      d.lon = lo;
+      d.hdg = doc["hdg"] | 0.0;
+    }
   }
   d.clock = (const char*)(doc["clock"] | "");
   if (doc.containsKey("ts")) d.ts = doc["ts"].as<int64_t>();
@@ -290,6 +502,10 @@ static bool parseNavJson(const char* json, NavData& d, bool& heartbeat, bool& ex
   {
     const int lim = doc["spd_limit"] | -1;
     d.spdLimit = (lim > 0 && lim <= 200) ? (int16_t)lim : -1;
+    if (d.spdLimit >= 1 && !doc.containsKey("cr_lim") && !doc.containsKey("cr_lim_ttl_ms")) {
+      // 若导航包仅含 spd_limit（如字节预算裁剪掉 cr_lim），同步给 g_cruiseLimit 3s 缓冲防止单帧缺失闪断红圈
+      cruiseReceive(g_cruiseLimit, (int32_t)d.spdLimit, 3000, receivedMs, 200, 5000, false);
+    }
     d.spdLimitD = doc["spd_limit_d"] | -1;
     const int camN = doc["cam_n"] | -1;
     d.camN = (camN > 0) ? (int16_t)camN : -1;
@@ -377,6 +593,8 @@ static void processJson(const char* json, uint32_t receivedMs) {
     g_routeTotalM = -1;
     g_routeTrafficN = 0;
     g_navOverspeed = CruiseOverspeed{};
+    g_pageSlot = 0u;
+    g_wasDataActive = false;
     g_cruisePage = false;
     g_roadPage = false;
     uiSetEndArrival(g_routeEnd.notice == NavEndNotice::Arrived);
@@ -422,12 +640,13 @@ static void processJson(const char* json, uint32_t receivedMs) {
 // 按键 / 触摸 / 亮度
 // ---------------------------------------------------------------------------
 static CruiseButton g_cruiseButton;
-static uint8_t  g_bright = 100;
 static bool     g_screenOff = false;
 static uint32_t g_lastStandbyMs = 0;
-static bool     g_roadDirty = true;
 static bool     g_freezeUi  = false;
 static double   g_testLat = -999.0, g_testLon = -999.0, g_testHdg = 0.0;
+static int32_t  g_testOverSpdTenths = -1;
+static int32_t  g_testOverLimKph    = -1;
+static uint32_t g_testOverUntilMs   = 0;
 
 static void setBrightness(uint8_t v) {
   if (v < 15) v = 15;
@@ -584,6 +803,7 @@ static void drawPwrHoldArc(uint16_t permille) {
   const int targetSteps = (int)(((uint32_t)permille * (uint32_t)kPwrTotalSteps) / 1000u);
   bool changed = false;
   if (!g_pwrIconDrawn) {
+    gfx->syncBackToFront();
     gfx->setOverspeedEdge(0);
     drawBottomRedPowerIcon();
     g_pwrIconDrawn = true;
@@ -603,8 +823,11 @@ static void drawPwrHoldArc(uint16_t permille) {
   if (changed) gfx->flush();
 }
 
-static void doPmuPowerOff() {
-  Serial.println("[PMU] PWR 3s hold complete -> shutting down AXP2101");
+static void doPmuPowerOff(bool waitKeyRelease = true) {
+  Serial.printf("[PMU] shutting down AXP2101 (waitKeyRelease=%d)\n", (int)waitKeyRelease);
+  if (g_screenOff) {
+    setScreenOff(false);
+  }
   gfx->setOverspeedEdge(0);
   gfx->fillScreen(0x0000);
   g_pwrArcStepsDrawn = 0;
@@ -624,19 +847,21 @@ static void doPmuPowerOff() {
   panelDisplayOff();
   Serial.flush();
 
-  // 屏幕熄灭后等待用户抬手 (PKEY_POSITIVE，最长 1.5s)，避免松手前断电立刻再次触发开机
+  // 物理电源键触发时等待用户抬手 (PKEY_POSITIVE，最长 1.5s)，BLE 远程关机无需等待
   if (g_pmuOk) {
-    const uint32_t tWait = millis();
-    while ((uint32_t)(millis() - tWait) < 1500u) {
-      esp_task_wdt_reset();
-      uint8_t sts = 0;
-      if (axpReadReg(kAxpRegIntSts2, sts)) {
-        if (sts & AXP2101_IRQ2_PKEY_MASK) {
-          axpWriteReg(kAxpRegIntSts2, (uint8_t)(sts & AXP2101_IRQ2_PKEY_MASK));
+    if (waitKeyRelease) {
+      const uint32_t tWait = millis();
+      while ((uint32_t)(millis() - tWait) < 1500u) {
+        esp_task_wdt_reset();
+        uint8_t sts = 0;
+        if (axpReadReg(kAxpRegIntSts2, sts)) {
+          if (sts & AXP2101_IRQ2_PKEY_MASK) {
+            axpWriteReg(kAxpRegIntSts2, (uint8_t)(sts & AXP2101_IRQ2_PKEY_MASK));
+          }
+          if (sts & AXP2101_IRQ2_PKEY_POS) break;
         }
-        if (sts & AXP2101_IRQ2_PKEY_POS) break;
+        delay(20);
       }
-      delay(20);
     }
     // 写入 AXP2101 REG 0x10 bit 0 = 1，彻底切断全部 DCDC/LDO 供电轨
     uint8_t cfg10 = 0;
@@ -724,6 +949,7 @@ static int g_holdDrawn = 0;
 
 // 按住 BOOT 时的进度弧 (466 物理坐标半径 221, 顺时针)
 static void drawHoldArc(uint32_t held, uint32_t total) {
+  if (g_holdDrawn == 0) gfx->syncBackToFront();
   const int target = (int)(360.0f * (float)held / (float)total);
   for (int a = g_holdDrawn; a < target; ++a) {
     const float rad = (a - 90) * 3.14159265f / 180.0f;
@@ -763,11 +989,10 @@ static void pollButton(uint32_t now) {
   if (event == CruiseButtonEvent::ShortRelease) {
     if (g_screenOff) {
       setScreenOff(false);
+      uiForceRedraw();
     } else {
-      g_cruisePage = !g_cruisePage;
-      Serial.printf("[BTN] short press -> %s\n", g_cruisePage ? "cruise" : "main");
+      setPageSlot((uint8_t)((g_pageSlot + 1u) % kPageSlotCount), "boot");
     }
-    uiForceRedraw();
   }
 }
 
@@ -781,20 +1006,75 @@ static void handleTouch() {
     uiForceRedraw();
     return;
   }
+  if (ev.pinchStart) {
+    if (kRoadmap && g_roadPage) {
+      g_pinchActive = true;
+      g_pinchBaseZoom = g_zoomX100;
+      g_zoomChangedMs = millis();
+      g_roadDirty = true;
+    }
+    return;
+  }
+  if (ev.pinchEnd) {
+    if (kRoadmap && g_roadPage) {
+      if (ev.pinchScaleX100 > 0u) {
+        int nextZ = (int)((float)g_pinchBaseZoom * (float)ev.pinchScaleX100 / 100.0f + 0.5f);
+        if (nextZ < 40) nextZ = 40;
+        if (nextZ > 260) nextZ = 260;
+        g_zoomX100 = (uint16_t)nextZ;
+      }
+      g_pinchActive = false;
+      g_zoomChangedMs = millis();
+      g_zoomSyncTarget = g_zoomX100;
+      g_zoomSyncWaitUntilMs = g_zoomChangedMs + 900u;
+      g_roadDirty = true;
+      notifyZoomToPhone(true);
+      Serial.printf("[UI] pinch zoom -> %u%%\n", (unsigned)g_zoomX100);
+    }
+    return;
+  }
+  if (ev.pinchScaleX100 > 0u) {
+    if (kRoadmap && g_roadPage && g_pinchActive) {
+      int nextZ = (int)((float)g_pinchBaseZoom * (float)ev.pinchScaleX100 / 100.0f + 0.5f);
+      if (nextZ < 40) nextZ = 40;
+      if (nextZ > 260) nextZ = 260;
+      if (abs(nextZ - (int)g_zoomX100) >= 2) {
+        g_zoomX100 = (uint16_t)nextZ;
+        g_zoomChangedMs = millis();
+        g_roadDirty = true;
+      }
+    }
+    return;
+  }
+  if (ev.doubleTap && kRoadmap && g_roadPage && g_zoomX100 != 100u) {
+    g_pinchActive = false;
+    g_zoomX100 = 100u;
+    g_zoomChangedMs = millis();
+    g_zoomSyncTarget = 100u;
+    g_zoomSyncWaitUntilMs = g_zoomChangedMs + 900u;
+    g_roadDirty = true;
+    notifyZoomToPhone(true);
+    Serial.println("[UI] double-tap zoom reset -> 100%");
+    return;
+  }
   if (ev.longPress) {
     uiToggleTheme();
+    g_roadDirty = true;
+    uiForceRedraw();
     Serial.printf("[UI] theme -> %s\n", uiIsDark() ? "dark" : "light");
   } else if (ev.tap) {
     // 忽略短按防骑行误触
   } else if (ev.swipeUp) {
-    setBrightness(g_bright + 20);
+    const int nextBr = (int)g_bright + 20;
+    setBrightness((uint8_t)(nextBr > 100 ? 100 : nextBr));
   } else if (ev.swipeDown) {
-    setBrightness(g_bright - 20);
-  } else if (kRoadmap && (ev.swipeLeft || ev.swipeRight)) {
-    g_roadPage = ev.swipeLeft;
-    g_roadDirty = true;
-    uiForceRedraw();
-    Serial.printf("[UI] page -> %s\n", g_roadPage ? "roadmap" : "nav");
+    const int nextBr = (int)g_bright - 20;
+    setBrightness((uint8_t)(nextBr < 15 ? 15 : nextBr));
+  } else if (ev.swipeLeft || ev.swipeRight) {
+    const uint8_t nextSlot = ev.swipeLeft
+        ? (uint8_t)((g_pageSlot + 1u) % kPageSlotCount)
+        : (uint8_t)((g_pageSlot + kPageSlotCount - 1u) % kPageSlotCount);
+    setPageSlot(nextSlot, ev.swipeLeft ? "swipe-left" : "swipe-right");
   }
 }
 
@@ -807,14 +1087,21 @@ static void handleSerialCmd() {
       if (n == 0) continue;
       buf[n] = 0;
       n = 0;
-      if (!strcmp(buf, "road")) {
-        g_roadPage = true; g_roadDirty = true;
-        g_routeEnd.notice = NavEndNotice::None; g_nav.arrived = false;
-        uiForceRedraw();
-        Serial.println("[CMD] page -> roadmap");
-      } else if (!strcmp(buf, "nav")) {
-        g_roadPage = false; g_freezeUi = false; uiForceRedraw();
-        Serial.println("[CMD] page -> nav");
+      if (!strcmp(buf, "home")) {
+        g_freezeUi = false; g_routeEnd.notice = NavEndNotice::None; g_nav.arrived = false;
+        setPageSlot(0u, "cmd");
+      } else if (!strcmp(buf, "road")) {
+        g_freezeUi = false; g_routeEnd.notice = NavEndNotice::None; g_nav.arrived = false;
+        setPageSlot(1u, "cmd");
+      } else if (!strcmp(buf, "nav") || !strcmp(buf, "classic")) {
+        g_freezeUi = false; g_routeEnd.notice = NavEndNotice::None; g_nav.arrived = false;
+        setPageSlot(2u, "cmd");
+      } else if (!strcmp(buf, "cruise")) {
+        g_freezeUi = false; g_routeEnd.notice = NavEndNotice::None; g_nav.arrived = false;
+        setPageSlot(3u, "cmd");
+      } else if (!strcmp(buf, "boot")) {
+        g_freezeUi = false; g_routeEnd.notice = NavEndNotice::None;
+        setPageSlot((uint8_t)((g_pageSlot + 1u) % kPageSlotCount), "cmd-boot");
       } else if (!strcmp(buf, "map")) {
         int c0 = 0, r0 = 0;
         const bool ok = mapGeoTile(g_nav.lat, g_nav.lon, &c0, &r0);
@@ -875,8 +1162,9 @@ static void handleSerialCmd() {
       } else if (!strcmp(buf, "reboot")) {
         doReboot();
       } else if (!strcmp(buf, "dump")) {
+        gfx->waitFlushDone();
         Serial.setTxTimeoutMs(5000);
-        const uint8_t* fb = (const uint8_t*)gfx->buffer();
+        const uint8_t* fb = (const uint8_t*)gfx->frontBuffer();
         const size_t total = (size_t)PANEL_W * PANEL_H * 2;
         Serial.write((const uint8_t*)"FB565", 5);
         for (size_t off = 0; off < total; off += 4096) {
@@ -886,6 +1174,52 @@ static void handleSerialCmd() {
         }
         Serial.setTxTimeoutMs(0);
         Serial.println();
+      } else if (!strcmp(buf, "dark")) {
+        uiSetDark(true); g_roadDirty = true; uiForceRedraw();
+        Serial.println("[CMD] theme -> dark");
+      } else if (!strcmp(buf, "light")) {
+        uiSetDark(false); g_roadDirty = true; uiForceRedraw();
+        Serial.println("[CMD] theme -> light");
+      } else if (!strncmp(buf, "bright ", 7)) {
+        const int br = atoi(buf + 7);
+        if (br >= 15 && br <= 100) setBrightness((uint8_t)br);
+      } else if (!strncmp(buf, "zoom ", 5)) {
+        int z = atoi(buf + 5);
+        if (z < 40) z = 40;
+        if (z > 260) z = 260;
+        g_pinchActive = false;
+        g_zoomX100 = (uint16_t)z;
+        g_zoomChangedMs = millis();
+        g_zoomSyncTarget = g_zoomX100;
+        g_zoomSyncWaitUntilMs = g_zoomChangedMs + 900u;
+        g_roadDirty = true;
+        notifyZoomToPhone(true);
+        Serial.printf("[CMD] zoom -> %u%%\n", (unsigned)g_zoomX100);
+      } else if (!strncmp(buf, "overspeed ", 10)) {
+        if (!strcmp(buf + 10, "off")) {
+          g_testOverSpdTenths = -1;
+          g_testOverLimKph = -1;
+          g_testOverUntilMs = 0;
+          g_navOverspeed = CruiseOverspeed{};
+          g_cruiseOverspeed = CruiseOverspeed{};
+          uiUpdateOverspeedEdgeGlow(0, true);
+          g_roadDirty = true;
+          uiForceRedraw();
+          Serial.println("[CMD] overspeed test off");
+        } else {
+          float spd = 0.0f;
+          int lim = 0;
+          if (sscanf(buf + 10, "%f %d", &spd, &lim) == 2 && spd >= 0.0f && spd <= 200.0f && lim >= 1 && lim <= 200) {
+            g_testOverSpdTenths = (int32_t)(spd * 10.0f + 0.5f);
+            g_testOverLimKph = lim;
+            g_testOverUntilMs = millis() + 20000u;
+            g_roadDirty = true;
+            uiForceRedraw();
+            Serial.printf("[CMD] overspeed test spd=%.1f lim=%d (20s)\n", spd, lim);
+          } else {
+            Serial.println("[CMD] usage: overspeed <spd> <lim> | overspeed off");
+          }
+        }
       } else if (!strncmp(buf, "pos ", 4)) {
         double a = 0, b = 0, h = 0;
         if (sscanf(buf + 4, "%lf %lf %lf", &a, &b, &h) >= 2) {
@@ -917,8 +1251,9 @@ static void bleBegin() {
 
   NimBLEService* svc = server->createService(kServiceUuid);
   NimBLECharacteristic* chJson = svc->createCharacteristic(
-      kJsonUuid, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
+      kJsonUuid, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::NOTIFY);
   chJson->setCallbacks(new JsonCallbacks());
+  g_chJson = chJson;
   NimBLECharacteristic* chBin = svc->createCharacteristic(
       kBinUuid, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
   chBin->setCallbacks(new BinCallbacks());
@@ -971,7 +1306,7 @@ void setup() {
 
   displayBegin();
   uiBegin();
-  if (kRoadmap) roadRenderBegin();
+  // BLE LiveMap 路网页通过手机推送矢量帧，启动阶段不挂载 SD 卡以保持零阻塞开机。
   touchBegin();
   pmuBegin();
   navDataReset(g_nav);
@@ -1018,10 +1353,39 @@ void loop() {
     memcpy(g_binTmp, g_binQ[g_binTail], len);
     g_binTail = (uint8_t)((g_binTail + 1) % kBinSlots);
     portEXIT_CRITICAL(&g_rxMux);
-    naviBitmapFeed(g_binTmp, len);
+    if (len >= 24 && g_binTmp[0] == 0x4E && g_binTmp[1] == 0x42 &&
+        g_binTmp[2] == 2 && g_binTmp[3] == 2) {
+      const uint32_t pktNow = millis();
+      const uint16_t rawPktZoom = (uint16_t)((uint16_t)g_binTmp[8] | ((uint16_t)g_binTmp[9] << 8));
+      const uint16_t normPktZoom = (rawPktZoom >= 30u && rawPktZoom <= 300u) ? rawPktZoom : 100u;
+      const bool waitingZoomSync = (g_zoomSyncTarget >= 40u) &&
+                                   ((int32_t)(g_zoomSyncWaitUntilMs - pktNow) > 0);
+      if (g_pinchActive) {
+        if (g_liveMap.valid) g_liveMap.updatedMs = pktNow;
+      } else if (waitingZoomSync && normPktZoom != g_zoomSyncTarget) {
+        if (g_liveMap.valid) g_liveMap.updatedMs = pktNow;
+      } else {
+        if (waitingZoomSync && normPktZoom == g_zoomSyncTarget) {
+          g_zoomSyncTarget = 0u;
+        }
+        if (liveMapFeedPacket(g_liveMap, g_binTmp, len, pktNow)) {
+          g_roadDirty = true;
+        }
+      }
+    } else {
+      if (naviBitmapFeed(g_binTmp, len) && len >= 5 &&
+          (g_binTmp[4] == 1 || g_binTmp[4] == 2 || g_binTmp[4] == 4)) {
+        g_roadDirty = true;
+      }
+    }
   }
 
   // 2) 交互
+  if (g_remotePowerOffReq) {
+    g_remotePowerOffReq = false;
+    delay(80); // let BLE {"power_off":1} notify flush over the air
+    doPmuPowerOff(false);
+  }
   pollPwrButton(now);
   pollButton(now);
   handleTouch();
@@ -1031,19 +1395,56 @@ void loop() {
 
   // 3) 链路/页面状态
   g_nav.pilotLight = g_pilotLight;
-  g_nav.cruiseSpeed = g_cruiseSpeed;
-  g_nav.cruiseLimit = g_cruiseLimit;
-  g_nav.cruiseCamera = g_cruiseCamera;
-  const int32_t crSpdVal = cruiseValue(g_cruiseSpeed, now);
-  const int32_t crLimVal = cruiseValue(g_cruiseLimit, now);
-  g_nav.cruiseOverspeed = cruiseUpdateOverspeed(g_cruiseOverspeed, crSpdVal, crLimVal, now);
-  g_nav.cruiseOverspeedLevel = cruiseOverspeedTargetIntensity(crSpdVal, crLimVal);
+  g_nav.osmSignal = g_osmSignal;
   const bool pilotActive = pilotTrafficLightSeconds(g_pilotLight, now) >= 0;
   const bool dataActive = navigationDataActive(g_nav.valid, g_nav.navActive,
                                                g_lastMsgMs, now, kNavTimeoutMs);
-  const int32_t navSpdTenths = (dataActive && g_nav.spd >= 0.0f && g_nav.spd <= 200.0f)
+  g_nav.cruiseSpeed = g_cruiseSpeed;
+  g_nav.cruiseLimit = g_cruiseLimit;
+  g_nav.cruiseCamera = g_cruiseCamera;
+  if (g_testOverUntilMs != 0u && (int32_t)(g_testOverUntilMs - now) > 0 &&
+      g_testOverSpdTenths >= 0 && g_testOverLimKph > 0) {
+    cruiseReceive(g_nav.cruiseSpeed, g_testOverSpdTenths, 2000, now, 2000, 3000, true);
+    cruiseReceive(g_nav.cruiseLimit, g_testOverLimKph, 2000, now, 200, 5000, false);
+    if (dataActive) {
+      g_nav.spd = (float)g_testOverSpdTenths * 0.1f;
+      g_nav.spdLimit = (int16_t)g_testOverLimKph;
+    }
+  } else if (g_testOverUntilMs != 0u) {
+    g_testOverSpdTenths = -1;
+    g_testOverLimKph = -1;
+    g_testOverUntilMs = 0;
+  }
+  // 导航态下若手机未单独下发 cr_spd / cr_lim，用当前新鲜导航车速与限速同步供巡航页与超速红圈无缝使用
+  if (cruiseValue(g_nav.cruiseSpeed, now) < 0 && dataActive && g_nav.spd >= 0.0f && g_nav.spd <= 200.0f) {
+    cruiseReceive(g_nav.cruiseSpeed, (int32_t)(g_nav.spd * 10.0f + 0.5f), 1500, now, 2000, 3000, true);
+  }
+  if (cruiseValue(g_nav.cruiseLimit, now) < 0 && dataActive && g_nav.spdLimit >= 1 && g_nav.spdLimit <= 200) {
+    cruiseReceive(g_nav.cruiseLimit, (int32_t)g_nav.spdLimit, 1500, now, 200, 5000, false);
+  }
+  const int32_t liveMapSpdTenths =
+      (liveMapIsFresh(g_liveMap, now) && g_liveMap.speedTenths <= 2000u)
+          ? (int32_t)g_liveMap.speedTenths : -1;
+  int32_t crSpdVal = cruiseValue(g_nav.cruiseSpeed, now);
+  if (crSpdVal < 0 && g_nav.valid && (uint32_t)(now - g_lastMsgMs) < 5000u &&
+      g_nav.spd >= 0.0f && g_nav.spd <= 200.0f) {
+    crSpdVal = (int32_t)(g_nav.spd * 10.0f + 0.5f);
+  }
+  if (crSpdVal < 0 && liveMapSpdTenths >= 0) {
+    crSpdVal = liveMapSpdTenths;
+  }
+  const int32_t crLimVal = cruiseValue(g_nav.cruiseLimit, now);
+  g_nav.cruiseOverspeed = cruiseUpdateOverspeed(g_cruiseOverspeed, crSpdVal, crLimVal, now);
+  g_nav.cruiseOverspeedLevel = cruiseOverspeedTargetIntensity(crSpdVal, crLimVal);
+  int32_t navSpdTenths = (dataActive && g_nav.spd >= 0.0f && g_nav.spd <= 200.0f)
       ? (int32_t)(g_nav.spd * 10.0f + 0.5f) : -1;
-  const int32_t navLimitKph = dataActive ? effectiveNavSpeedLimit(g_nav.spdLimit, g_cruiseLimit, now) : -1;
+  if (navSpdTenths < 0 && dataActive && crSpdVal >= 0) {
+    navSpdTenths = crSpdVal;
+  }
+  if (navSpdTenths < 0 && dataActive && liveMapSpdTenths >= 0) {
+    navSpdTenths = liveMapSpdTenths;
+  }
+  const int32_t navLimitKph = dataActive ? effectiveNavSpeedLimit(g_nav.spdLimit, g_nav.cruiseLimit, now) : -1;
   g_nav.navOverspeed = cruiseUpdateOverspeed(g_navOverspeed, navSpdTenths, navLimitKph, now);
   g_nav.navOverspeedLevel = cruiseOverspeedTargetIntensity(navSpdTenths, navLimitKph);
   const bool connected = (g_connHandle != kNoConnection) || dataActive;
@@ -1056,6 +1457,21 @@ void loop() {
     Serial.println("[BLE] link lost -> 保留上一帧30s");
     g_nav.amapConnected = false;
     uiForceRedraw();
+  }
+
+  // 收到导航信号（上升沿）直接自动跳入目标导航页（App 所选路网导航页或经典版）
+  if (dataActive && !g_wasDataActive) {
+    g_wasDataActive = true;
+    const uint8_t targetNavSlot = g_hasRemoteNavStyle
+        ? g_navStyle
+        : (liveMapIsFresh(g_liveMap, now) ? 1u : 2u);
+    if (g_pageSlot != targetNavSlot) {
+      setPageSlot(targetNavSlot, "nav-signal");
+    }
+  } else if (!dataActive && g_wasDataActive) {
+    g_wasDataActive = false;
+    g_nav.navActive = 0;
+    g_nav.act = -1;
   }
 
   if (dataActive) { g_lastStandbyMs = now; g_navSeenMs = now; }
@@ -1073,43 +1489,137 @@ void loop() {
   }
 
   if (g_routeEnd.returnHome(now, pilotActive, PILOT_LIGHT_MAX_TTL_MS, g_cruisePage, g_roadPage)) {
+    g_pageSlot = 0u;
     g_lastStandbyMs = now;
     uiForceRedraw();
+    notifyPageToPhone();
     Serial.printf("[NAV] terminal -> main elapsed_ms=%lu\n", (unsigned long)(now - g_routeEnd.endedAt));
   }
-  const UiPage page = g_routeEnd.page(g_cruisePage, navHold, kRoadmap && g_roadPage, pilotActive);
+  UiPage page;
+  if (g_routeEnd.notice != NavEndNotice::None) {
+    page = UI_ARRIVED;
+  } else {
+    switch (g_pageSlot) {
+      case 1u: page = kRoadmap ? UI_ROADMAP : UI_NAV; break;
+      case 2u: page = UI_NAV; break;
+      case 3u: page = UI_CRUISE; break;
+      default:
+        page = (pilotActive && !g_routeEnd.suppressPilot && !g_hasRemoteNavStyle)
+            ? UI_TRAFFIC
+            : UI_STANDBY;
+        break;
+    }
+  }
   if (g_testLat > -90.0) {
     g_nav.lat = g_testLat;
     g_nav.lon = g_testLon;
     g_nav.hdg = g_testHdg;
   }
-  if (!dataActive && g_testLat < -90.0) g_roadPage = false;
 
   // 4) UI 刷新 (限频；长按 PWR 画黄色关机弧期间暂停底层重绘防覆盖)
+  static uint32_t s_lmDraws5s = 0;
+  static uint32_t s_lmDrawUsAcc = 0;
+  static uint32_t s_lmWaitUsAcc = 0;
+  static uint32_t s_lmC0FlushUsAcc = 0;
   if (!g_freezeUi && !g_pwrKey.arcActive && now - g_lastUiMs >= kUiIntervalMs) {
     g_lastUiMs = now;
     if (page == UI_ROADMAP) {
-      gfx->setOverspeedEdge(0);
+      const uint8_t roadEdgeTarget = dataActive ? g_nav.navOverspeedLevel : g_nav.cruiseOverspeedLevel;
+      uiUpdateOverspeedEdgeGlow(roadEdgeTarget);
       static double s_lat = -999, s_lon = -999, s_hdg = -999;
       static bool s_drawn = false;
+      static bool s_lastNavActive = false;
+      static int32_t s_lastAct = -1, s_lastNextM = -1, s_lastDistM = -1, s_lastTotalM = -1, s_lastTlS = -1;
+      static int32_t s_lastSpdTenths = -999;
+      static int32_t s_lastSpdLimit = -1;
+      static bool s_lastOverAlert = false;
+      static uint32_t s_lastTbarHash = 0;
+      static uint8_t s_liveSeq = 0xFF;
+      static uint32_t s_lastRoadDrawMs = 0;
+      static bool s_zoomToastVis = false;
+      static String s_lastClock;
+      static int32_t s_lastOsmDist = -1;
+      const bool zoomToastNow = (g_zoomChangedMs > 0u) && ((uint32_t)(now - g_zoomChangedMs) < 1800u);
+      const int32_t osmDistNow = osmSignalDistance(g_nav.osmSignal, now);
+      const int32_t spdTenthsNow = dataActive ? navSpdTenths : crSpdVal;
+      const int32_t effLimNow = dataActive ? navLimitKph : crLimVal;
+      const bool overAlertNow = dataActive
+          ? (g_nav.navOverspeed || g_nav.navOverspeedLevel >= 165u)
+          : (g_nav.cruiseOverspeed || g_nav.cruiseOverspeedLevel >= 165u);
+      uint32_t tbarHashNow = g_nav.trafficN;
+      for (uint8_t ti = 0; ti < g_nav.trafficN; ++ti) {
+        tbarHashNow = tbarHashNow * 33u + g_nav.traffic[ti];
+      }
       const bool moved = fabs(g_nav.lat - s_lat) > 1e-6 || fabs(g_nav.lon - s_lon) > 1e-6 ||
                          fabs(g_nav.hdg - s_hdg) > 0.5;
-      if (!s_drawn || moved || g_roadDirty) {
-        roadRenderDraw(g_nav.lat, g_nav.lon, g_nav.hdg, g_nav.spd, g_nav.road.c_str());
-        gfx->flush();
+      const bool navChanged = (dataActive != s_lastNavActive) ||
+                              (g_nav.act != s_lastAct) ||
+                              (g_nav.nextM != s_lastNextM) ||
+                              (g_nav.distM != s_lastDistM) ||
+                              (g_nav.totalM != s_lastTotalM) ||
+                              (tbarHashNow != s_lastTbarHash) ||
+                              (g_nav.tlS != s_lastTlS) ||
+                              (spdTenthsNow != s_lastSpdTenths) ||
+                              (effLimNow != s_lastSpdLimit) ||
+                              (overAlertNow != s_lastOverAlert) ||
+                              (osmDistNow != s_lastOsmDist) ||
+                              (g_nav.clock != s_lastClock);
+      const bool liveChanged = g_liveMap.seq != s_liveSeq ||
+                               (s_zoomToastVis != zoomToastNow) ||
+                               liveMapMotionActive(g_liveMap, now) ||
+                               (uint32_t)(now - s_lastRoadDrawMs) >= 1500u;
+      if (!s_drawn || moved || navChanged || g_roadDirty || liveChanged) {
+        const uint32_t t0Us = micros();
+        if (!roadRenderReady() || liveMapIsFresh(g_liveMap, now)) {
+          liveMapRenderDraw(g_liveMap, g_nav, connected, dataActive, now,
+                            g_zoomX100, g_zoomChangedMs, g_view3dPitchDeg);
+        } else {
+          roadRenderDraw(g_nav.lat, g_nav.lon, g_nav.hdg, g_nav.spd, g_nav.road.c_str());
+        }
+        const uint32_t t1Us = micros();
+        gfx->flushAsync();
+        const uint32_t t2Us = micros();
+        ++s_lmDraws5s;
+        s_lmDrawUsAcc += (uint32_t)(t1Us - t0Us);
+        s_lmWaitUsAcc += (uint32_t)(t2Us - t1Us);
+        s_lmC0FlushUsAcc += gfx->lastAsyncFlushUs();
         s_lat = g_nav.lat;
         s_lon = g_nav.lon;
         s_hdg = g_nav.hdg;
+        s_lastNavActive = dataActive;
+        s_lastAct = g_nav.act;
+        s_lastNextM = g_nav.nextM;
+        s_lastDistM = g_nav.distM;
+        s_lastTotalM = g_nav.totalM;
+        s_lastTbarHash = tbarHashNow;
+        s_lastTlS = g_nav.tlS;
+        s_lastSpdTenths = spdTenthsNow;
+        s_lastSpdLimit = effLimNow;
+        s_lastOverAlert = overAlertNow;
+        s_lastOsmDist = osmDistNow;
+        s_lastClock = g_nav.clock;
+        s_liveSeq = g_liveMap.seq;
+        s_zoomToastVis = zoomToastNow;
+        s_lastRoadDrawMs = now;
         s_drawn = true;
         g_roadDirty = false;
+      } else if (gfx->isDirty()) {
+        // 地图静止但超速红圈淡入/淡出/呼吸脉动中：复刷前台帧缓冲叠加红光，零地图重绘开销
+        const uint32_t t1Us = micros();
+        gfx->reblendFrontAsync();
+        const uint32_t t2Us = micros();
+        ++s_lmDraws5s;
+        s_lmWaitUsAcc += (uint32_t)(t2Us - t1Us);
+        s_lmC0FlushUsAcc += gfx->lastAsyncFlushUs();
       }
     } else {
+      gfx->waitFlushDone();
       uiRender(g_nav, connected, page);
       gfx->flush();
     }
   }
 
-  // 4b) 显示自检: 每 5s 打印条带/超时计数
+  // 4b) 显示自检: 每 5s 打印条带/超时/渲染耗时计数
   static uint32_t s_lastStatMs = 0;
   static uint32_t s_lastBands = 0;
   if (now - s_lastStatMs >= 5000) {
@@ -1122,16 +1632,42 @@ void loop() {
     const bool ble = g_connHandle != kNoConnection;
     portEXIT_CRITICAL(&g_rxMux);
     if (Serial.availableForWrite() >= 64) {
-      Serial.printf("[LCD] bands=%u (+%u) timeouts=%u ui=%dms frames=%lu/5s heap=%lu psram=%lu "
-                    "valid=%d nav=%d data=%d hold=%d page=%d age=%lu freeze=%d lastmsg=%lu ble=%d ffe1writes=%lu hb=%lu jsondrop=%lu\n", bands,
-                    bands - s_lastBands, timeouts, (int)(now - g_lastUiMs),
+      const float avgDrawMs = s_lmDraws5s ? ((float)s_lmDrawUsAcc / (float)s_lmDraws5s / 1000.0f) : 0.0f;
+      const float avgWaitMs = s_lmDraws5s ? ((float)s_lmWaitUsAcc / (float)s_lmDraws5s / 1000.0f) : 0.0f;
+      const float avgC0Ms = s_lmDraws5s ? ((float)s_lmC0FlushUsAcc / (float)s_lmDraws5s / 1000.0f) : 0.0f;
+      Serial.printf("[LCD] bands=%u (+%u) lm=%lu(%.1ffps draw=%.1fms wait=%.1fms c0flush=%.1fms async=%d) timeouts=%u ui=%dms frames=%lu/5s heap=%lu psram=%lu "
+                    "valid=%d nav=%d data=%d hold=%d page=%d age=%lu freeze=%d lastmsg=%lu ble=%d ffe1writes=%lu hb=%lu jsondrop=%lu edge=%u\n",
+                    bands, bands - s_lastBands, (unsigned long)s_lmDraws5s,
+                    (float)s_lmDraws5s * 0.2f, avgDrawMs, avgWaitMs, avgC0Ms, (int)gfx->isAsyncReady(),
+                    timeouts, (int)(now - g_lastUiMs),
                     (unsigned long)g_rxFrames, (unsigned long)ESP.getFreeHeap(),
                     (unsigned long)ESP.getFreePsram(), (int)g_nav.valid,
                     (int)g_nav.navActive, (int)dataActive, (int)navHold, (int)page,
                     (unsigned long)(uint32_t)(now - g_lastMsgMs), (int)g_freezeUi,
                     (unsigned long)g_lastMsgMs, (int)ble, (unsigned long)writes,
-                    (unsigned long)g_rxHeartbeats, (unsigned long)dropped);
+                    (unsigned long)g_rxHeartbeats, (unsigned long)dropped,
+                    (unsigned)gfx->overspeedEdge());
+      if (liveMapIsFresh(g_liveMap, now)) {
+        const NaviBitmapArea* a2 = naviBitmapArea(2);
+        const NaviBitmapArea* a4 = naviBitmapArea(4);
+        uint8_t trkSegs = 0;
+        for (uint8_t i = 0; i < g_liveMap.segCount; ++i) {
+          if (g_liveMap.segs[i].roadClass >= 4u && g_liveMap.segs[i].roadClass <= 6u) trkSegs++;
+        }
+        Serial.printf("[LM] segs=%u trk=%u sigs=%u spd=%.1f hdg=%.1f ppm=%.2f z=%u/%u dark=%d nav=%d act=%d next=%d dist=%d road2=%dx%d road4=%dx%d\n",
+                      (unsigned)g_liveMap.segCount, (unsigned)trkSegs, (unsigned)g_liveMap.sigCount,
+                      g_liveMap.speedTenths / 10.0f,
+                      g_liveMap.headingTenths < 3600u ? (g_liveMap.headingTenths / 10.0f) : (float)g_nav.hdg,
+                      g_liveMap.scalePpmX100 / 100.0f, (unsigned)g_zoomX100, (unsigned)g_liveMap.zoomX100, uiIsDark() ? 1 : 0,
+                      (int)dataActive, (int)g_nav.act, (int)g_nav.nextM, (int)g_nav.distM,
+                      (a2 && a2->valid) ? (int)a2->w : 0, (a2 && a2->valid) ? (int)a2->h : 0,
+                      (a4 && a4->valid) ? (int)a4->w : 0, (a4 && a4->valid) ? (int)a4->h : 0);
+      }
     }
+    s_lmDraws5s = 0;
+    s_lmDrawUsAcc = 0;
+    s_lmWaitUsAcc = 0;
+    s_lmC0FlushUsAcc = 0;
     g_rxFrames = 0;
     g_rxHeartbeats = 0;
     s_lastBands = bands;

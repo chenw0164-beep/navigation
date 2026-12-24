@@ -24,12 +24,20 @@ harmony/entry/build/
 harmony/entry/.preview/
 harmony/build/
 
+# Independent local-only Android dual-mode project (kept separate from public GitHub repo)
+/android-navigation/
+
 # Android / Gradle build outputs and machine-local config
 app/.gradle/
 app/.kotlin/
 app/build/
 app/app/build/
 app/local.properties
+android-roundcast/.gradle/
+android-roundcast/.kotlin/
+android-roundcast/build/
+android-roundcast/app/build/
+android-roundcast/local.properties
 
 # ESP32 / Arduino firmware build directories & logs
 amapnavi175/build/

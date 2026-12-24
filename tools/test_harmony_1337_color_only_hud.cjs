@@ -148,7 +148,7 @@ test('1.75" receiver 1.5.13-hud-175 source contract supports color-only tl_s==0 
   const uiSrc = fs.readFileSync(path.join(root, 'amapnavi175/ui_round.cpp'), 'utf8');
   const inoSrc = fs.readFileSync(path.join(root, 'amapnavi175/amapnavi175.ino'), 'utf8');
 
-  assert.match(inoSrc, /kFwVersion\s*=\s*"1\.5\.1[3-9]-hud-175"/);
+  assert.match(inoSrc, /kFwVersion\s*=\s*"1\.5\.(1[3-9]|[2-9][0-9])-hud-175(-[a-z0-9]+)?"/);
   assert.match(inoSrc, /pilotActive\s*=\s*pilotTrafficLightSeconds\(g_pilotLight,\s*now\)\s*>=\s*0/);
   assert.match(policySrc, /seconds\s*<\s*0\s*\|\|\s*seconds\s*>\s*999/);
   assert.match(policySrc, /if\s*\(sample\.seconds\s*==\s*0\)\s*return\s*0;/);

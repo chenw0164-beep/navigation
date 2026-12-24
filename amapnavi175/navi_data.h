@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "traffic_light_policy.h"
 #include "cruise_policy.h"
+#include "osm_signal_policy.h"
 
 static constexpr int NAVI_MAX_LANES = 6;
 static constexpr int NAVI_MAX_TRAFFIC_BAR = 24;
@@ -31,6 +32,7 @@ struct NavData {
   int32_t  tlS;          // 红绿灯倒计时(秒)
   int8_t   tlStatus;     // 2/3=红 4/5=绿 8=黄
   PilotTrafficLight pilotLight; // source 2 has independent <=5s freshness
+  OsmSignalApproach osmSignal;  // offline OSM intersection approach distance (0..500m, <=5s TTL)
   CruiseValue cruiseSpeed; // tenths km/h, system GPS only, no navigation fallback
   CruiseValue cruiseLimit; // km/h, independent source validity
   CruiseValue cruiseCamera; // meters (1..500), speed camera ahead during cruise
@@ -78,6 +80,7 @@ inline void navDataReset(NavData& d) {
   d.tlS = -1;
   d.tlStatus = -1;
   d.pilotLight = PilotTrafficLight{};
+  d.osmSignal = OsmSignalApproach{};
   d.cruiseSpeed = CruiseValue{};
   d.cruiseLimit = CruiseValue{};
   d.cruiseCamera = CruiseValue{};

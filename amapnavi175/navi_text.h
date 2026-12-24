@@ -11,3 +11,7 @@ int  naviDrawText(const char* utf8, int x, int y, int px, uint16_t fg, uint16_t 
 int  naviDrawTextCenter(const char* utf8, int cx, int y, int px, uint16_t fg, uint16_t bg);
 int  naviDrawTextRight(const char* utf8, int rightX, int y, int px,
                        uint16_t fg, uint16_t bg);
+int  naviDrawTextHalo(const char* utf8, int x, int y, int px, uint16_t fg,
+                      uint16_t halo, int haloRadiusPx = 2);
+int  naviDrawTextCenterHalo(const char* utf8, int cx, int y, int px, uint16_t fg,
+                            uint16_t halo, int haloRadiusPx = 2);

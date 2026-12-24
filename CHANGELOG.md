@@ -2,6 +2,383 @@
 
 > 每次改动都必须在这里记一行，避免"修好这里、弄坏那里"。最新在最上面。
 
+## 2026-12-12 — 经典版页面非导航态隐藏转向箭头（`1.5.42-hud-175`，已真机刷机验证）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.42-hud-175`）**：
+  - [ui_round.cpp](amapnavi175/ui_round.cpp)：经典版（`UI_NAV`）`drawNavAll` / `updateNav` 仅在 `nav.navActive && nav.act > 0` 时绘制转向箭头，非导航态（`navActive=0` 或 `act<=0`）自动清屏该区域不显示默认直行箭头；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：导航信号超时退出（`!dataActive`）时同步重置 `g_nav.navActive = 0` 与 `g_nav.act = -1` 避免断连残影；版本升级至 `1.5.42-hud-175`。
+- **验证、归档与部署**：
+  - `.\BUILD.ps1 -Target Firmware175` 编译成功（`1,524,992 B`，Flash 48% / RAM 22%），归档 `release/fw175-1.5.42-20261212/amapnavi175-1.5.42-hud-175.bin`（SHA-256 `45F26170…9C402A04`）；`.\BUILD.ps1 -Target HarmonyChecks` **26/26** 全过；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`（`0x10000`），stub + ROM `--no-stub` 双重 `verify-flash` 通过，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；实机切入经典版（`nav=0`）并回读物理帧缓冲实测箭头区 `non_bg_pixels=0`（纯黑无箭头），`ble=1`、`timeouts=0`、`jsondrop=0`，`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 导航页 / 经典版 / 巡航页全面接入 1.15× 平方缓升超速红圈 + 红光推屏 2.4× 加速 + 巡航限速闭环（`圆屏路网 v1.3.11` + `1.5.41-hud-175`，已双端真机部署验证）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.41-hud-175`）**：
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino) / [ui_round.h](amapnavi175/ui_round.h) / [ui_round.cpp](amapnavi175/ui_round.cpp)：
+    - 移除 `UI_ROADMAP`（导航页）此前硬编码的 `gfx->setOverspeedEdge(0)`，统一复用 `1.5.11` 规范的 `uiUpdateOverspeedEdgeGlow()`（`1.00×` 起极淡 `10/255` → `1.15×` 平方缓升至 `255/255`；淡入 `140/s`、淡出 `220/s`；强度 `≥115` 启用呼吸脉动；切页无缝延续无闪烁）；
+    - 导航态下若未单独收到 `cr_spd`/`cr_lim`，自动用新鲜导航车速/限速同步巡航通道，确保从导航切入巡航页（`UI_CRUISE`）或手动停留经典版（`UI_NAV`）时车速、限速与超速红圈全程无缝生效；
+    - `UI_ROADMAP` 地图静止但超速红圈淡入/淡出/呼吸变化时直接复用帧缓冲 `gfx->flush()`（零地图重绘开销），串口新增 `overspeed <spd> <lim>` / `overspeed off` 20s 联调命令与 `[LCD]` `edge=` 状态统计；版本升级至 `1.5.41-hud-175`；
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - 车速数字标红阈值与 `1.5.11` 规范对齐：`1.01×~1.09×` 轻超保持原色（仅渐进淡红边光），达 `≥1.10×` 持续 2 秒（或 `≥1.12×` 强度 `≥165`）才将车速数字标红；
+    - 导航页非导航巡航态同步显示当前 `cr_lim` 红圈限速标并响应超速标红与边缘红圈；
+  - [fb_gfx.h](amapnavi175/fb_gfx.h) / [fb_gfx.cpp](amapnavi175/fb_gfx.cpp)：
+    - 新增 `isDirty()`，并为 360° 边缘红光着色器建立 1/4 象限预计算查表（`234×234` PSRAM `u` 查表 + 256 项 `alpha/tg/tb` 与黑底/日间背景快路径 LUT + 跳过圆外黑角），逐像素完全等价 `blendEdgePixel()`，实机开启最亮红圈（`edge=255`）单帧 `flush` 耗时由 `71.7ms` 降至 **`29.9~30.0ms`**（提速 **2.4×**），导航页超速态实测 **21.0fps** 丝滑无卡顿。
+- **独立 Android App：`android-roundcast/`（`v1.3.11`，`versionCode=18`）**：
+  - [AmapAidlBridge.kt](android-roundcast/app/src/main/java/com/roundmap/link175/AmapAidlBridge.kt)：新增 `effectiveCruiseSpeedLimit()`（45s 路段限速 / 45s 限速牌 / 25s 电子眼保鲜融合），并补充接收高德标准广播非导航巡航限速（`KEY_TYPE=10001` `LIMITED_SPEED`）与巡航电子眼广播（`KEY_TYPE=10019`）；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：无论导航态或巡航态均持续下发 `cr_spd`/`cr_ttl_ms`、`cr_lim`/`cr_lim_ttl_ms` 与 `cr_cam`/`cr_cam_ttl`，限速变化即时触发 FFE1 推送，确保导航页、经典版、巡航页全链路闭环；
+  - [RoundCastCoreTest.kt](android-roundcast/app/src/test/java/com/roundmap/link175/RoundCastCoreTest.kt)：新增巡航限速保鲜衰减及 500B 预算保留全部超速字段单测（**19/19** 全过）。
+- **验证、归档与双端部署**：
+  - 安卓端：`./gradlew.bat :app:testDebugUnitTest :app:assembleDebug` **19/19** 全过，归档 `release/roundmap175-1.3.11-20261212/roundmap175-1.3.11-debug.apk`（`21,863,495 B`，SHA-256 `34D30FC1…999333D7`），已安装至 `ZY22KN3V2B`（`versionCode=18`，Doze 白名单在位并已启动）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26** 全过，`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,524,944 B`，Flash 48% / RAM 22%），归档 `release/fw175-1.5.41-20261212/amapnavi175-1.5.41-hud-175.bin`（SHA-256 `62747A98…0B5BDCF4`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`（`0x10000`），通过 stub + ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；实机串口实测导航页（`page=3`，`edge=255`，`21.0fps`，`flush=30.0ms`）、经典版（`page=1`，`lim=60`，`edge=255`）、巡航页（`page=5`，`edge=219` 呼吸脉动）及 `1.05×` 轻超（`edge=37`）全部精准生效，`timeouts=0`、`jsondrop=0`、`ble=1`，`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 修复导航多路段限速漏显：高德 `type=21` `actionKey/actionValue` 纠正 + 换路平滑刷新 + 三源限速融合（`圆屏路网 v1.3.10`，已真机部署验证）
+- **根因定位（结合高德实机抓包）**：
+  1. `AmapAidlBridge.parseType21` 此前读取了错误的 JSON 键名 `key/value`（高德实际下发 `actionKey/actionValue`），导致 `type=21` 的前方限速牌（`speed_limit`）、测速电子眼（`camera`）及车道线（`next_lane`）100% 漏解析；
+  2. `parseType4` 在每次路名变化时立即将 `speedLimitKph` 抹为 `-1`，而高德 `type=27` 在同限速换路时不会主动重推且未触发 `cmd=5`，导致换路后数公里无显示；
+  3. `parseType27` 收到路口/匝道瞬态 `maxSpeed=0` 时无条件清空，同时覆盖掉 `type=21` 限速牌；
+  4. `roadFacility` 仅读取第 0 项，且未提取 `cameraExtData` 中的测速摄像头限速值。
+- **独立 Android App：`android-roundcast/`（`v1.3.10`，`versionCode=17`）**：
+  - [AmapAidlBridge.kt](android-roundcast/app/src/main/java/com/roundmap/link175/AmapAidlBridge.kt)：
+    - 修复 `parseType21` 优先解析 `actionKey/actionValue`（兼容 `JSONObject` 与字符串），遍历全部 `roadFacility` 取最近有效限速牌，并从 `cameraExtData` 提取 `cameraSpeed / speed(含数组) / maxSpeed / limitSpeed` 测速限速；
+    - 建立三源独立保鲜限速融合 `effectiveSpeedLimit()`（当前路段 `type=27/4` > 前方限速牌 `type=21 speed_limit` 45s > 测速电子眼 `type=21 camera` 25s）；
+    - 同路瞬态 `maxSpeed=0` 设 20s 宽限防闪烁；有效换路（忽略“无名道路”与主/辅路抖动）不再瞬间清零，而是通过 `AmapPollPolicy` 节流触发一次 `cmd=5`（≥8s 冷却）刷新新路段限速，确认新路 `maxSpeed=0` 才清除旧路段限速并平滑回退限速牌/电子眼；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：下发 `spd_limit` / `spd_limit_d` 改用实时 `amap.effectiveSpeedLimit(nowElap)`；
+  - [RoundCastCoreTest.kt](android-roundcast/app/src/test/java/com/roundmap/link175/RoundCastCoreTest.kt)：新增多源限速、换路刷新与瞬态零值回归单测（**18/18** 全过）。
+- **验证、归档与部署**：
+  - 安卓端：`./gradlew.bat :app:testDebugUnitTest :app:assembleDebug` **18/18** 全过，归档 `release/roundmap175-1.3.10-20261212/roundmap175-1.3.10-debug.apk`（`21,863,495 B`，SHA-256 `69FFDEDE…6E5993`），已安装至 `ZY22KN3V2B`（`versionCode=17`，Doze 白名单在位并已启动）；
+  - 被动验证 `COM17` 实机 `1.5.40-hud-175` 蓝牙重连与帧同步正常（无需重刷固件），`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — App 内置路网视野可调 + 日间白绿深路网配色（`圆屏路网 v1.3.9` + `1.5.40-hud-175`，已双端真机部署验证）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.40-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：日间模式按用户实调配色更新为清透浅青白底（`#ECFAFE`）+ 4 级加深无描边路网（支路 `#97A19A` → 三级 `#676E69` → 次干道 `#363B38` → 主干道 `#090B0A`），配深墨绿字（`#0F221A` / `#2D4D3E`）、高对比蓝转向标（`#0B57D0`）、白色高亮描边 3D 车标与深边鲜橙轨迹（`#FF7200`）；无描边同时进一步减少日间光栅化耗时；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：支持 FFE1 JSON `fov_rev` 单调版本基线，手机 App 拖动路网视野时自动将圆屏双指缩放基线重置至 `100%` 并弹出实时米数提示，保留圆屏双指捏合（`40%~260%`）与双击复位能力；版本升级至 `1.5.40-hud-175`。
+- **独立 Android App：`android-roundcast/`（`v1.3.9`，`versionCode=16`）**：
+  - [RoundDisplayPrefs.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundDisplayPrefs.kt)：新增持久化字段 `mapViewRadiusM`（`80~360m`，默认 `150m`）及高速自动延展视野计算 `highwayViewRadiusM()`；
+  - [OfflineRoadAndSignalStore.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OfflineRoadAndSignalStore.kt)：`LiveMapFrameEncoder.pixelsPerMeter(speedKph, baseCityRadiusM)` 基于实际可视圆半径 `VISIBLE_RADIUS_PX = 176.1` 按用户视野精确计算市区与高速平滑缩放比例；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：视野调节即时推送新矢量帧与 `fov_rev` 并同步重置 `userZoomX100`，日间位图底色/字色同步为 `#ECFAFE` / `#0F221A`；
+  - [MainActivity.kt](android-roundcast/app/src/main/java/com/roundmap/link175/MainActivity.kt) / [ScreenPreviews.kt](android-roundcast/app/src/main/java/com/roundmap/link175/ui/ScreenPreviews.kt)：在「设置 → 地图」卡片新增**路网视野**滑块（`80m ~ 360m`，5m 步进）与 6 个一键预设（`95m / 120m / 150m / 180m / 245m / 320m`），并同步更新 App 内日间预览缩略图配色；[RoundCastCoreTest.kt](android-roundcast/app/src/test/java/com/roundmap/link175/RoundCastCoreTest.kt) 新增自定义路网视野单测。
+- **验证、归档与双端部署**：
+  - 安卓端：`./gradlew.bat :app:testDebugUnitTest :app:assembleDebug` **17/17** 单测全过，归档 `release/roundmap175-1.3.9-20261212/roundmap175-1.3.9-debug.apk`（`21,847,111 B`，SHA-256 `1803EF4F…52D40FF`），已安装至 `ZY22KN3V2B`（`versionCode=16`，Doze 白名单在位并已启动）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26** 全过，`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,522,160 B`），归档 `release/fw175-1.5.40-20261212/amapnavi175-1.5.40-hud-175.bin`（SHA-256 `11988639…F03B4A3`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`（`0x10000`），通过 stub + ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；被动串口实测 `ble=1`、`ppm=1.17`（`150m` 默认生效）、`z=100/100`、`dark=0`、`segs=45`、`timeouts=0`、`jsondrop=0`，`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 端侧 35fps 车标实时裁剪已行驶轨迹 + 移除路网蓝点（`圆屏路网 v1.3.8` + `1.5.39-hud-175`，已双端真机部署验证）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.39-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - **车标中心 35fps 实时前段裁剪**：每帧平移/旋转变换后，沿路线前段（累计长度 `≤ 220px` 内）将车标中心 `(233, 233)` 精准投影到橙色轨迹折线上，跳过已走过路段并将当前段起点实时截断至车标中心，消除 1 秒数据包间隔内平移推进造成的车后橙色拖尾；
+    - **移除路网层蓝点**：移除 `frame.sigs` 静态 OSM 路口蓝圆点（`#38BDF8`）绘制，保持纯洁路网与橙色轨迹（底部 3D 红绿灯读秒与巡航页前方路口距离保持正常）。
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：版本升级至 `1.5.39-hud-175`。
+- **独立 Android App：`android-roundcast/`（`v1.3.8`，`versionCode=15`）**：
+  - [OfflineRoadAndSignalStore.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OfflineRoadAndSignalStore.kt)：当导航轨迹超过 `MAX_ROUTE_SEGMENTS` 时严格按从车头向前的时序截断（`.take(MAX_ROUTE_SEGMENTS)`），不再按距离重排，保证固件前段裁剪在复杂长路线下同样精准。
+- **验证、归档与双端部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` **16/16** 单测全过，归档 `release/roundmap175-1.3.8-20261212/roundmap175-1.3.8-debug.apk`（`21,847,111 B`，SHA-256 `F2315B3C…4119A286`），已安装至 `ZY22KN3V2B`（`versionCode=15`，Doze 白名单在位并已启动）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26** 全过，`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,522,144 B`，Checksum `0xf5` 有效），归档 `release/fw175-1.5.39-20261212/amapnavi175-1.5.39-hud-175.bin`（SHA-256 `9C2C1708…0F5C83F`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`（`0x10000`），通过 stub + ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致，`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 彻底解决实拍卡顿：35fps 端侧 SE(2) 平移+旋转联合平滑插值 + 120px 视野预加载 + 全 HUD 双底精确抠图 PSRAM 精灵缓存 + 高优先级零阻塞蓝牙链路（`圆屏路网 v1.3.7` + `1.5.38-hud-175`，已双端真机部署验证）
+- **根因诊断（基于实拍视频逐帧分析）**：
+  1. 此前固件仅对航向角做旋转插值、未对前进位移做平移插值，高德 1Hz 坐标下发时直行画面每秒整步跳变 15~131m；
+  2. 安卓端每 3 秒重发 3 组中文路名位图（6~9 个 FFE2 分包）且 LiveMap 排在队尾并受 `CONNECTION_PRIORITY_BALANCED`（30~50ms）与 `pendingJson` 抢占影响，导致每隔 3~4 秒出现 1~2 秒规律性停顿；
+  3. 端侧每帧重复绘制转向标（49 次采样描边）、多组 17 遍描边文字与双线性中文路名，叠加 59 段 QSPI 推屏导致单帧 CPU 耗时过高。
+- **独立 Android App：`android-roundcast/`（`v1.3.7`，`versionCode=14`）**：
+  - [BleDisplayClient.kt](android-roundcast/app/src/main/java/com/roundmap/link175/BleDisplayClient.kt)：切换 `CONNECTION_PRIORITY_HIGH`（7.5~15ms），写包节拍降至 `10ms`（忙重试 `14ms`）；LiveMap 矢量帧改为队头插入（`addFirst`）并与 `pendingJson` 公平交替，彻底消除被位图分包阻塞导致的规律停顿；
+  - [OfflineRoadAndSignalStore.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OfflineRoadAndSignalStore.kt)：矢量路网与轨迹裁剪窗由 `[-8..368]` 扩展至 `[-120..480]`（零额外字节预载 2 秒以上前方路口），`encodePacket` 利用包头 `18..21` 字节携带 `HAS_STEP_DELTA`（`flags & 0x04`）真实位移 `(stepRightDm, stepFwdDm)`（0.1m 精度，完全兼容旧包）；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：未变路名位图重发周期由 `3s` 拉长至 `30s`（文本/主题变化及重连仍即时发送），实时计算包间精准前进/横向位移并提速行车推图至 `150ms`；[RoundCastCoreTest.kt](android-roundcast/app/src/test/java/com/roundmap/link175/RoundCastCoreTest.kt) 新增位移包头与宽视野回归测试（**16/16** 全过）。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.38-hud-175`）**：
+  - [live_map_parse.h](amapnavi175/live_map_parse.h) / [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - 升级端侧运动引擎为 **统一 SE(2) 平移+旋转联合平滑插值**：新包到达时将上一帧视觉偏移旋转投影至新包坐标系并扣除真实位移 `stepRightDm / stepFwdDm`，实现零跳变无缝交接；实测包间前进像素速度自动适配真实车速与高德模拟导航（131m/s），直行与转弯全程连续丝滑推进；
+    - 新增 **2-背景 Porter-Duff 精确 Alpha 抠图 PSRAM 精灵缓存** + **每行紧致 `[rowMin..rowMax]` 跳过空像素**，将当前路名、转向箭头、转向距离、下一路名、车速+限速环、底部 ETA/红绿灯拆分为独立精灵缓存（1Hz 距离跳动不再重绘转向图标与双线性路名）；光栅化改用 32 位成对写像素、查表圆端帽、无除法递增斜率三角形与视口外早退；
+  - [navi_text.cpp](amapnavi175/navi_text.cpp)：描边由 16 遍环路精简为 8 方向等视觉描边（提速 2×）；
+  - [fb_gfx.cpp](amapnavi175/fb_gfx.cpp)：DMA 推屏条带 `BAND_H` 由 `8` 提升至 `16`（单帧 SPI 事务由 59 次减半至 30 次，`flush=24.3ms`）；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：蓝牙连接参数提速至 `(6, 12, 0, 400)`，`kUiIntervalMs` 降至 `16ms`，串口自检增加实时 `fps / draw ms / flush ms` 统计；版本升级至 `1.5.38-hud-175`。
+- **验证、归档与双端部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` **16/16** 单测全过，归档 `release/roundmap175-1.3.7-20261212/roundmap175-1.3.7-debug.apk`（`21,847,107 B`，SHA-256 `822CDFBE…10B75739`），已安装至 `ZY22KN3V2B`（`versionCode=14`，Doze 白名单在位并已启动）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26** 全过，`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,521,952 B`，Checksum `0xd8` 有效），归档 `release/fw175-1.5.38-20261212/amapnavi175-1.5.38-hud-175.bin`（SHA-256 `9325A700…3094143`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0`（`0x10000`），通过 stub + ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；被动串口实测 `bands=30/帧`、`flush=24.3ms`、`timeouts=0`、`jsondrop=0`、`ble=1`、`psram=7771284`、`heap=165896`，`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 开机默认主页 + 四页循环（`主页 → 导航页 → 经典版 → 巡航页`）+ BOOT/左右滑动/APP 端三向切页 + 导航信号自动跳转（`圆屏路网 v1.3.6` + `1.5.36-hud-175`，已双端真机部署验证）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.36-hud-175`）**：
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：
+    - **开机默认停留在主页（`UI_STANDBY`，`slot=0`）**：蓝牙连接及后台收到 `FFE2` 实时路网包时仅静默保活地图缓存，不再在非导航态自动抢占切走主页；
+    - **完整四页循环（`主页 → 导航页 → 经典版 → 巡航页 → 主页`）**：短按右侧 `BOOT` 键或圆屏左滑顺向循环（`+1 mod 4`），圆屏右滑逆向循环（`-1 mod 4`），完整保留双指缩放、双击复位、上下滑调亮度与长按切换主题；每次切页通过 `FFE1` 通知回传 `{"page":...}` 同步手机 App 高亮状态；
+    - **导航信号上升沿自动跳转**：收到高德导航信号（`dataActive` `0 → 1`）时自动跳入 App 选定的导航样式（`导航页` 或 `经典版`），导航中仍可自由切页不被强行拉回，导航结束展示 3s 结束页后自动回主页；
+    - **App 切页防覆盖机制**：接入单调递增 `layout_rev` 与 `nav_style` 协议，首次连接仅建立版本基线不抢占主页，仅在 App 主动点击切换页面/样式时才立即切换硬件屏；串口新增 `home`/`road`/`classic`/`cruise`/`boot` 联调命令；版本升级至 `1.5.36-hud-175`。
+  - [ui_round.cpp](amapnavi175/ui_round.cpp) & [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - 经典版（`UI_NAV`）1:1 对齐参考图：暗色底改为纯黑 `#000000`，顶部 1/4 绿/拥堵进度弧、当前路名（`area 1`）、琥珀转向箭头、左剩余/预计、中大号距离、右红圈白底限速、下一路名（`area 2`）、左向箭头 + 3D 金属玻璃三灯箱（红灯同步 5# 烈焰红 `#FF2E2E`）+ 超大倒计时、底部实时车速（非导航态自动回落巡航 GPS 车速）；四页底部统一增加 4 点页码指示器（`y=447`）。
+- **独立 Android App：`android-roundcast/`（`v1.3.6`，`versionCode=13`）**：
+  - [RoundDisplayPrefs.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundDisplayPrefs.kt) / [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt) / [MainActivity.kt](android-roundcast/app/src/main/java/com/roundmap/link175/MainActivity.kt) / [ScreenPreviews.kt](android-roundcast/app/src/main/java/com/roundmap/link175/ui/ScreenPreviews.kt)：
+    - 新增 `ReceiverPage`（`主页` / `导航页` / `经典版` / `巡航页`）并在首页与主题页提供一键四页切换与默认导航样式选择（`经典版` 预览卡同步按参考图重绘）；
+    - `FFE1` 下发 `nav_style`、`ui_layout`、`layout_rev` 并接收固件 `{"page":...}` 反向同步；非导航态同步推送 `area 1` 当前路名以便手动切入经典版正常显示路名；
+    - [RoundCastCoreTest.kt](android-roundcast/app/src/test/java/com/roundmap/link175/RoundCastCoreTest.kt)：新增四页协议映射及 500B 预算保护回归单测（全部 **15/15** 通过）。
+- **验证、归档与双端部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` **15/15** 单测全过，归档 `release/roundmap175-1.3.6-20261212/roundmap175-1.3.6-debug.apk`（`21,847,111 B`，SHA-256 `1484D250…41BB0A3AC`），已安装至 `ZY22KN3V2B`（`versionCode=13`，Doze 白名单在位并已启动）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26** 全过，`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,515,504 B`，Flash 48% / RAM 21%，Checksum `0xcc` 有效），归档 `release/fw175-1.5.36-20261212/amapnavi175-1.5.36-hud-175.bin`（SHA-256 `21CC855D…2BC120AA`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0`（`0x10000`），通过 stub + ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；被动串口实测开机连蓝牙后稳定停留在 `page=0` 主页，并完成 `roadmap(1) → classic(2) → cruise(3) → home(0)` 完整四页循环验证（`ble=1`、`segs=51`、`timeouts=0`、`jsondrop=0`、`psram=7923372`），`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 消除导航画面卡顿：端侧 30fps 纯线性顺滑旋转插值 + 4× 渲染缓存提速 + Android 端 4Hz 推图提速（`圆屏路网 v1.3.5` + `1.5.35-hud-175`，已双端真机部署验证）
+- **独立 Android App：`android-roundcast/`（`v1.3.5`，`versionCode=12`）**：
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：将行车（`≥ 8 km/h`）或转弯（航向变化 `≥ 2.5°`）时的蓝牙 LiveMap 推图最小间隔由 `750ms`（~1.3Hz）提速至 **`250ms`（4Hz）**，低速缓行 `450ms`，静止仍保持 `2500ms` 省电保活；GPS 订阅请求间隔由 `1000ms` 降至 `500ms`。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.35-hud-175`）**：
+  - [live_map_render.h](amapnavi175/live_map_render.h) / [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - **纯平面 30fps 线性顺滑旋转（1:1 对齐 Web 预览）**：新增 `lmMotionIngest` / `liveMapMotionActive` / `lmMotionStep`，在相邻蓝牙包之间于 ESP32-S3 端侧持续旋转路网矢量与路口灯标（车标稳锁正前方、罗盘同步跟转）：大转角（`> 22°`）以恒定 `260°/s` 匀速线性旋转、最后 `22°` 线性匀减速柔停；连续过弯按包间实测角速度 `estOmega` 连续线性推进，消除包间停顿感；
+    - **单帧光栅化深度提速（消除卡顿掉帧）**：
+      1. 用预计算 `s_clipSpan[466]` 整型查表替换 `lmFillSpanClipped` 每条扫描线重复调用的软件双精度 `sqrt()`；
+      2. 暗黑纯黑背景改用 `memset` 清屏；
+      3. 将 3D 蓝车标、参考图风格 3D 金属玻璃红绿灯胶囊及顶部弧形绿/拥堵进度条缓存至 8MB PSRAM 精灵图（仅状态/主题变化时重绘，每帧直接混合输出）；
+      4. FFE2 中文路名位图改用单次双线性采样 + 字节缓冲 2px 描边（取代旧版 9 次双线性重采样）。
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：`UI_ROADMAP` 刷新条件接入 `liveMapMotionActive(g_liveMap, now)`，转弯动画期间按 `kUiIntervalMs=25ms` 流畅补帧、静止零冗余重绘；版本升级至 `1.5.35-hud-175`。
+- **验证、归档与双端部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` **14/14** 单测全过，归档 `release/roundmap175-1.3.5-20261212/roundmap175-1.3.5-debug.apk`（`21,830,723 B`，SHA-256 `A7B8D1B2…45289DD`），已安装至 `ZY22KN3V2B`（`versionCode=12`，Doze 白名单在位并已启动）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26** 全过，`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,514,624 B`，Flash 48% / RAM 21%，Checksum `0x52` 有效），归档 `release/fw175-1.5.35-20261212/amapnavi175-1.5.35-hud-175.bin`（SHA-256 `0D5560B9…C80BB953`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0`（`0x10000`），通过 stub + ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；被动串口验证自动秒连同步（`mtu=517`、`page=3`、`segs=52`、`psram=7923372`、`timeouts=0`、`jsondrop=0`），`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 同步移除实时路网待机/巡航态顶部时间（`1.5.34-hud-175`，已安全刷机验证）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.34-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：移除 `UI_ROADMAP` 非导航/巡航态（`navActive == false`）顶部时间显示，并将顶部车速与 `km/h` 上移至 `y=26/68`，使整个实时路网页无论导航态还是待机巡航态顶部均无时钟遮挡；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：版本升级至 `1.5.34-hud-175`。
+- **验证与安全刷机**：
+  - `.\BUILD.ps1 -Target HarmonyChecks` **26/26** 通过，`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,510,832 B`，Checksum `0x21` 有效），归档 `release/fw175-1.5.34-20261212/amapnavi175-1.5.34-hud-175.bin`（SHA-256 `D0022E83…A9315D7`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0`（`0x10000`），通过 stub + ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；被动串口实测重连正常（`mtu=517`、`page=3`、`segs=52`、`timeouts=0`、`jsondrop=0`）。
+
+## 2026-12-12 — 全黑 AMOLED 无框导航 HUD + 顶部绿/高德拥堵进度条 + 5# 烈焰红立体红绿灯 + 放大限速标 + 已行驶轨迹实时裁剪（`圆屏路网 v1.3.4` + `1.5.33-hud-175`，已双端真机部署验证）
+- **独立 Android App：`android-roundcast/`（`v1.3.4`，`versionCode=11`）**：
+  - [AmapAidlBridge.kt](android-roundcast/app/src/main/java/com/roundmap/link175/AmapAidlBridge.kt)：
+    - `parseType2RouteJson` 将高德原始路况等级（`1`=畅通、`2`=缓行、`3`=拥堵、`4`=严重拥堵）精确保留于 `RoadSegment.flags`，并提取全程里程 `routeTotalMeters`；
+    - 新增 `analyzeRouteProgress(...)`：结合车头航向与高德 `remainMeters` 对车辆做路线投影匹配（精准区分掉头/高架双向重合路段，偏航 >90m 时保底不断轨），**实时裁去车后已行驶路段**（首段精准截断至当前车辆投影点，仅向前方目的地绘制橙色轨迹），同时按剩余里程生成 24 段高德实时拥堵条 `tbar`（`'1'..'4'`）；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：`FFE1` 导航 JSON 同步下发高优先级字段 `total_m` 与 `tbar`（拥堵变化即时触发推送），`FFE2` 实时路网仅发送裁剪后的剩余未行驶轨迹；暗色位图底色对齐纯黑 `#000000`；
+  - [RoundCastCoreTest.kt](android-roundcast/app/src/test/java/com/roundmap/link175/RoundCastCoreTest.kt)：新增已行驶轨迹裁剪、掉头航向消歧、24 段 `tbar` 同步及 500B 协议预算保护回归单测（全部 **14/14** 通过）。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.33-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - **纯黑 AMOLED 暗主题与全画面去白圈/白框**：暗主题背景与道路包边改为纯黑 `#000000`，移除外圈白环、罗盘白底圆、路名白底胶囊、底部 ETA/状态白框及缩放浮标底框，全面改为透明防遮挡描边悬浮显示；
+    - **去掉导航页顶端时间 + 顶部弧形绿/拥堵进度条**：贴合 12 点钟圆屏弧面新增 `lmDrawTopProgressArc`（`R=218px`，`±32°`，`8px` 粗），已驶过左侧退灰，剩余右侧以**亮绿色**为主色并同步高德 `tbar` 分段着色（绿畅通 / 琥珀黄缓行 / 红拥堵 / 深红严重拥堵），**由左向右实时缩短**并带发光进度圆珠；
+    - **放大镂空红圈限速标**：移除限速白底圆盘，改为 `Ø56px` 抗锯齿镂空红圈 + 放大原生 2bpp 限速数字（两位 `31px`、三位 `26px` 透明白字）；
+    - **参考图风格 3D 金属玻璃红绿灯（5# 烈焰红 `#FF1E1E`）**：深炭黑金属渐变倒角胶囊 + 3 个内凹黑灯槽 + 径向高光 3D 玻璃球（熄灭为低饱和暗红/暗黄/暗绿玻璃，点亮为带高光晕环的立体灯珠，红灯与外置大号倒计时数字采用选定的 **5# 烈焰红**）；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：版本升级至 `1.5.33-hud-175`，`UI_ROADMAP` 重绘条件补齐 `g_nav.totalM` 与 `g_nav.traffic[]` 哈希变化即时刷新。
+- **验证、归档与实机部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` **14/14** 单测全过，归档 `release/roundmap175-1.3.4-20261212/roundmap175-1.3.4-debug.apk`（`21,830,723 B`，SHA-256 `EA9111BF…6789F9AF`），已覆盖安装至 `ZY22KN3V2B`（`versionCode=11`，Doze 白名单在位并已启动）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26 全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,510,864 B`，Flash 48% / RAM 21%，`esptool image-info` Checksum `0x26` & Validation hash 有效），归档 `release/fw175-1.5.33-20261212/amapnavi175-1.5.33-hud-175.bin`（SHA-256 `744D0DA4…38728F8F`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0`（`0x10000`），通过 stub 与 ROM `--no-stub` 双重 `verify-flash`，刷前后 `pt`（`0BCF1787…3FEB2FCD`）与 `otadata`（`F94C5D78…410A17F0`）SHA-256 逐字节一致；被动串口验证 BLE 毫秒重连（`mtu=517`、`page=3`、`segs=52`、`timeouts=0`、`jsondrop=0`），`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-12 — 新导航首帧自动激活 `cmd=5` + 红绿灯读秒 `3.5s` 防闪灭轻探（`圆屏路网 v1.3.3`，已实机安装）
+- **独立 Android App：`android-roundcast/`（`v1.3.3`，`versionCode=10`）**：
+  - [AmapAidlBridge.kt](android-roundcast/app/src/main/java/com/roundmap/link175/AmapAidlBridge.kt)：
+    - 每次检测到新导航会话开始（`!prev.navActive && updated.navActive`）自动补发 1 次 `cmd=5`（`structuredNavigation`），确保高德为本次新导航开启结构化车道/电子眼/红绿灯读秒推送；
+    - 正在红绿灯读秒期间若高德 `≥ 3.5s` 未推新秒数（且距上次 `cmd=5` ≥ 4s），提前轻探 1 次 `cmd=5` 防止到达 5s 新鲜度阈值闪灭，正常每秒推流期间仍保持零轮询，且绝不重复刷 28KB `cmd=7`；看门狗周期调优为 `2s`。
+  - [RoundCastCoreTest.kt](android-roundcast/app/src/test/java/com/roundmap/link175/RoundCastCoreTest.kt)：新增新导航首帧 `cmd=5` 与读秒 `3.5s` 防闪灭单测（全部 13 项单测通过）。
+- **归档与验证**：
+  - 归档 `release/roundmap175-1.3.3-20261212/roundmap175-1.3.3-debug.apk`（`21,830,723 B`，SHA-256 `02A9B270…BDDF71A9`），已覆盖安装至 `ZY22KN3V2B`（`versionCode=10`，前台服务正常运行），`COM17` 被动串口实测秒连同步。
+
+## 2026-12-12 — 彻底修复路测“停车时间久导航卡死”：消除高德 `sq3` FD 泄漏 + `onBindingDied` 自愈 + 停车起步锁死修复与双端保活（`圆屏路网 v1.3.2` + `1.5.32-hud-175`，已真机双端部署验证）
+- **根因证据（实机 `ZY22KN3V2B` 2026-12-12 `07:30:55~07:31:18` ANR/Tombstone + 高德 `AmapLinkService`/`sq3` 反编译实证）**：
+  1. 高德 `AmapLinkService` 的 `LargeDataManager (sq3)` 每次发送 `>1700B` 大包（如 28KB `type=2` 路线）都会泄漏 2 个永久 FD（未关 `SharedMemory` 与滞留在 `ConcurrentHashMap` 中的管道读端）+ 1 个 mmap；旧版每 `600ms` 狂刷 `cmd=5/7`（100 次/分钟），且后台 `com.wuyongnaodong.portablecast` 同时挂载使泄漏翻倍，最终在今早将高德进程拖垮（410 线程、`SharedMemoryPipeWriter` 阻塞、`9,245` 条内存映射、`SIGABRT: fopen /proc/self/maps failed`）；
+  2. 旧版 `AmapAidlBridge` 缺少 `onBindingDied()` 覆写、吞掉 `DeadObjectException`、未处理 60 分钟 Token 过期 / `errorCode=1203`，且 6 秒静默就误发 `nav_end=1` 并清空路线；
+  3. 停车后再起步时，`MapMotionStabilizer` 优先使用旧高德 `amapSpeedKph=0.0` 盖住实时 GPS 车速，导致车标锁死在静止死区、车速卡在 `0`、航向不转；
+  4. `RoundCastService` 的 4h WakeLock 永不续期且不在 Doze 白名单；`BleDisplayClient` 缺少 `connectGatt` 超时与连续写失败僵尸链路自愈；固件 `LIVEMAP_FRESH_MS` 仅 6s 且 `navChanged` 漏判车速变化。
+- **独立 Android App：`android-roundcast/`（`v1.3.2`，`versionCode=9`）**：
+  - [AmapAidlBridge.kt](android-roundcast/app/src/main/java/com/roundmap/link175/AmapAidlBridge.kt)：
+    - 新增事件驱动 `AmapPollPolicy`：彻底移除 600ms 高频轮询！正常推送期间**零轮询**；`cmd=7` 仅在导航激活且无路线时低频拉取（≥10s 限频，有路线后永不重复轰炸 28KB 路线）；仅静默 ≥8s 时每 10s 低频探测一次 `cmd=5`；每 45 分钟主动续签 Token；
+    - 覆写 `onBindingDied()` / `onNullBinding()`、显式捕获 `DeadObjectException` / `RemoteException` 与 `errorCode=1200/1203` 并执行 `unbind + rebind` 秒级自愈；`onAmapCallbackWithFd` 先读完立刻关 FD 再做解密解析；
+    - 改用单调时钟 `elapsedRealtime()` 判定新鲜度，允许已绑定状态最长 `120s` 停车静默（且绝不伪造 `nav_end=1`），`type=2/12/13/14/16/21/27` 均可为在途导航续活；
+  - [MapMotionStabilizer.kt](android-roundcast/app/src/main/java/com/roundmap/link175/MapMotionStabilizer.kt)：高德车速与航向增加新鲜度门限，停车后实测 GPS 起步（`>= 1.5 m/s`）而高德仍停滞于旧 `0 km/h` 时，立即切用实时 GPS 位置/车速/航向并破除静止死区；
+  - [BleDisplayClient.kt](android-roundcast/app/src/main/java/com/roundmap/link175/BleDisplayClient.kt) / [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：新增 `12s connectGatt` 超时看门狗、连续 10 次 GATT 写失败僵尸断连自愈、`CONNECTION_PRIORITY_BALANCED` 与每 30 分钟自动续期 `PARTIAL_WAKE_LOCK`。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.32-hud-175`）**：
+  - [live_map_parse.h](amapnavi175/live_map_parse.h) / [amapnavi175.ino](amapnavi175/amapnavi175.ino)：`LIVEMAP_FRESH_MS` 从 `6000ms` 放宽至 `15000ms`（停车息屏抖动不跳页）；`UI_ROADMAP` 重绘判定补齐 `g_nav.spd` 与 `g_nav.spdLimit` 变化即时刷新；版本升级至 `1.5.32-hud-175`。
+- **验证与双端部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` 全部 **13/13** 单测通过（新增反泄漏轮询策略、45 分钟续签、停车 75s 保活与停车起步 GPS 立即接管回归测试），归档 `release/roundmap175-1.3.2-20261212/roundmap175-1.3.2-debug.apk`（`21,830,727 B`，SHA-256 `531BBAA5…86AAD783`），已安装至 `ZY22KN3V2B` 并加入系统 Doze 白名单（`user,com.roundmap.link175,10438`）；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26 全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,509,024 B`，Checksum `0xa9` 有效），归档 `release/fw175-1.5.32-20261212/amapnavi175-1.5.32-hud-175.bin`（SHA-256 `119067EA…DAE3CEA4`），核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0` 并通过 stub + ROM `--no-stub` 双重 `verify-flash`，`pt` 与 `otadata` 逐字节未变；
+  - 双端联测正常（`ble=1`、`page=3`、`segs=52`、`timeouts=0`、`jsondrop=0`、`RoundMap175:ble` 持锁运行），`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-11 — 1.75″ 车标去白圈独立悬浮立体化 + 实时车速去白框放大至 `52px`（`1.5.31-hud-175`，已安全刷机实测）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.31-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - **车标去白圈**：移除外层白色圆盘及内凹底座，保留放大后的独立悬浮 3D 切面蓝箭头（2×2 超采样抗锯齿 + 底部立体厚度斜边 + 柔和贴地投影 + 极细对比轮廓，兼顾日/夜间在橙色轨迹上的辨识度，同时减少单帧像素遍历量）；
+    - **实时车速去白框加大**：移除导航态右侧与巡航待机顶部白色圆角底框，车速数字升级为原生 2bpp **`52px`** 透明大字号（`px=40`，`3px` 防遮挡描边，3 位数自动左移防贴边），`km/h` 透明贴附下方，限速红圈同步下移对齐；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：版本升级至 `1.5.31-hud-175`；
+  - [test_harmony_1337_color_only_hud.cjs](tools/test_harmony_1337_color_only_hud.cjs)：同步将 `1.5.13+` 版本下限正则由 `(1[3-9]|2[0-9])` 扩展至 `(1[3-9]|[2-9][0-9])`。
+- **验证与安全刷机**：
+  - `.\BUILD.ps1 -Target HarmonyChecks` **26/26 全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,508,944 B`，`esptool image-info` Checksum `0x92` & Validation hash 有效），归档 `release/fw175-1.5.31-20261211/amapnavi175-1.5.31-hud-175.bin`（SHA-256 `AB5623F6…675DFAF`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0`（`0x10000`），stub + ROM `--no-stub` 双重 `verify-flash` 均通过，刷前后 `pt` 与 `otadata` SHA-256 逐字节一致；
+  - 被动串口实测重连正常（`ble=1`、`nav=1`、`segs=52 trk=9`、`ui=7ms`、`timeouts=0`、`jsondrop=0`），`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-11 — 放大 1.75″ 顶部透明导航区字号与转向箭头并动态居中（`1.5.30-hud-175`，已安全刷机实测）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.30-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：整体放大导航态顶部透明引导区 4 项视觉元素并改为按文本宽度动态居中，避免贴边裁切：
+    - 顶部时间：`16 → 20`（原生 2bpp **`26px`** 物理像素，居中 `y=14`）；
+    - 转向箭头：逻辑尺寸 `36 → 50`（物理 **`65px`**，放大约 39%，外描边 `3px`）；
+    - 转向距离：`24 → 32`（原生 2bpp **`41px`** 物理像素，宽超 `144` 自动回落 `24`）；
+    - 下一路名（FFE2 `area 2`）：等比放大至目标盒高 `28`（有效字高约 **`30px`**，上限 `1.35×` / 最大宽 `152`），兜底文本 `16 → 24`（`31px`）；缩放浮标下移 `4` 逻辑像素至 `y=114` 避让；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：版本升级至 `1.5.30-hud-175`。
+- **验证与安全刷机**：
+  - `.\BUILD.ps1 -Target HarmonyChecks` **26/26 全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功（`1,509,536 B`，Flash 47% / RAM 21%，`esptool image-info` Checksum `0x25` & Validation hash 有效），归档 `release/fw175-1.5.30-20261211/amapnavi175-1.5.30-hud-175.bin`（SHA-256 `D442C8DF…82EC4D66`）；
+  - 核对 `COM17`（MAC `80:45:6b:34:17:e8`）后仅写 `app0`（`0x10000`），通过 stub 与 ROM `--no-stub` 双重 `verify-flash` 一致，刷前后 `pt`（`0BCF1787…3FEB2FCD`）与 `otadata`（`F94C5D78…410A17F0`）SHA-256 逐字节未变；
+  - 被动串口联测实况导航正常（`ble=1`、`nav=1`、`act=3`、`road2=83x24`、`segs=52 trk=9`、`ui=2ms`、`timeouts=0`、`jsondrop=0`），`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-11 — 全国中国+台湾 OSM 红绿灯路口接近库内置自动加载（`ALS1 v2`）+ `github.com` 一键更新（`圆屏路网 v1.3.1`，已实机验证）
+- **云端自动构建与发布（`chenw0164-beep/roundmap-offline-maps`）**：
+  - 新增 [build_signal_approaches.py](file:///D:/逆向工具/roundmap-offline-maps/scripts/build_signal_approaches.py) 与单测 [test_build_signals.py](file:///D:/逆向工具/roundmap-offline-maps/scripts/test_build_signals.py)，并扩展 [build-offline-maps.yml](file:///D:/逆向工具/roundmap-offline-maps/.github/workflows/build-offline-maps.yml) 支持 `mode: all | signals_only` 自动从 Geofabrik `china-latest.osm.pbf` + `taiwan-latest.osm.pbf` 提取全国红绿灯路口接近方位库并输出紧凑版 **`ALS1 v2`**（每条接近记录压缩至 12 字节，体积减半且向下兼容 v1）；
+  - GitHub Actions Run `#48787582354`（19m16s 全绿）已将 `china-signals.als1.gz`（`9,437,674 B` / `9.00 MB`，SHA-256 `0bdaac19…ff11667`）与 `signals-meta.json` 自动发布至 Release `maps-2026-12-11`（`Latest`）：覆盖全国 **140,825 个红绿灯节点**、**63,967 个空间网格**、**1,286,388 条路口接近方位记录**（解压后 `16,460,152 B` / `15.70 MB`，SHA-256 `6995c5b6…c644e6e`），实测东莞、北京、上海、成都、台北均可直接命中本地红绿灯数据。
+- **独立 Android App：`android-roundcast/`（`v1.3.1`，`versionCode=8`）**：
+  - [OfflineRoadAndSignalStore.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OfflineRoadAndSignalStore.kt)：升级 `SignalApproachStore` 支持 `ALS1 v2`（12 B/条相对网格原点偏移）并保持 `v1` 兼容；
+  - 将全国库直接内嵌至 `app/src/main/assets/livemap/china-signals.als1.gz`（移除旧版东莞单城库 `dongguan-signals.als1`），[RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt) 启动时自动探测 `assets/livemap/`（兼容 Android `aapt2` 自动剥离 `.gz` 后缀的行为，通过 `PushbackInputStream` 自动识别 GZIP / 原始 `ALS1`），仅在首次启动或版本升级时一次性静默释放到 `files/offline_maps/builtin-china-signals.als1` 并自动加载，全国开箱即用、零手动配置；
+  - [PcmapOfflineMaps.kt](android-roundcast/app/src/main/java/com/roundmap/link175/PcmapOfflineMaps.kt) / [MainActivity.kt](android-roundcast/app/src/main/java/com/roundmap/link175/MainActivity.kt)：在“地图设置 → 管理离线地图”中新增 **“从 github.com 更新全国红绿灯库”** 一键热更新（优先加载已下载的新版，未更新时自动回落内置全国库），且全部界面显示源已精简为仅显示 **`github.com`**。
+- **验证与实机部署**：
+  - `./gradlew.bat testDebugUnitTest assembleDebug` 全部 **11/11** 单测通过（新增 `ALS1 v2` 编码解码与查询单测），归档 `release/roundmap175-1.3.1-20261211/roundmap175-1.3.1-debug.apk`（`22,134,068 B`，SHA-256 `68B0DB0E…E7F4100`）；
+  - 真机 `ZY22KN3V2B` 安装启动实测：`files/offline_maps/builtin-china-signals.als1` 自动释放完成（`16,460,152 B`，SHA-256 `6995c5b6…c644e6e` 逐字节一致，stamp `v2_8_livemap/china-signals.als1`），`RoundCastService` 前台服务运行稳定，`COM17` 被动串口实测 BLE 实时回传正常，`harmony/` 与 `android-navigation/` 零改动。
+
+## 2026-12-11 — 自建 GitHub Releases 全国 34 省离线地图托管 + `圆屏路网 v1.3.0` 省级离线下载与管理（已端到端实测通过）
+- **独立离线地图托管仓库（`chenw0164-beep/roundmap-offline-maps`，Public）**：
+  - 完整构建工具与边界库位于 [roundmap-offline-maps](file:///D:/逆向工具/roundmap-offline-maps/README.md)，与 `chenw0164-beep/navigation` 主仓库彻底隔离（不污染鸿蒙/固件 Release）；
+  - 通过 GitHub Actions（[build-offline-maps.yml](file:///D:/逆向工具/roundmap-offline-maps/.github/workflows/build-offline-maps.yml)）每月自动/手动一键从 Geofabrik 拉取中国+台湾 OSM 数据，使用开源 Planetiler 生成 Zoom-14 `transportation / transportation_name` MVT 瓦片，经 [build_pcmap.py](file:///D:/逆向工具/roundmap-offline-maps/scripts/build_pcmap.py) 按 34 省边界（含 ~5 km 防断路缓冲）打包为 `PCMAP001` 二进制 `.pcmap` 并自动发布为最新 GitHub Release；
+  - 首批 Release `maps-2026-12-11`（Run `#48781158560`，18m1s 全绿）已上线：全国 34 省共 `688.81 MB`（如北京市 `11.82 MB`、广东省 `42.01 MB` / `32,813` 瓦片、香港 `4.40 MB`、澳门 `0.61 MB`、台湾省 `29.66 MB`），实测公开地址拉取 `guangdong.pcmap` SHA-256 严格一致，二分读取东莞 `(13365, 7120)` 瓦片成功解出 `transportation`、`transportation_name` 与 `"南五大街"`。
+- **独立 Android App：`android-roundcast/`（`v1.3.0`，`versionCode=7`）**：
+  - 新增 [PcmapOfflineMaps.kt](android-roundcast/app/src/main/java/com/roundmap/link175/PcmapOfflineMaps.kt)：实现 `PCMAP001` 只读二分查瓦片引擎（`PcmapArchiveReader`）与面向 `chenw0164-beep/roundmap-offline-maps` 的 GitHub Releases 清单拉取、流式进度下载、SHA-256 严格校验、域名白名单、本地 `.pcmap` 导入与省级删除管理；
+  - [OpenFreeMapEngine.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OpenFreeMapEngine.kt) / [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：将 `.pcmap` 原生接入 4 种地图模式（`仅用在线 / 仅用离线 / 在线优先 / 离线优先`），离线模式零流量直出完整中文路名与全等级道路；
+  - [MainActivity.kt](android-roundcast/app/src/main/java/com/roundmap/link175/MainActivity.kt) / [RoundDisplayPrefs.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundDisplayPrefs.kt)：在“设置 → 地图设置”中补齐原版同款的**下载离线地图**（连接 GitHub → 34 省带大小/已下载状态列表 → 进度条与取消）与**管理离线地图**（已下载省份列表与一键删除）。
+- **测试与部署**：
+  - `./gradlew.bat testDebugUnitTest assembleDebug` 全部 **10/10** 单测通过（新增 `PCMAP001` 二分查表与 `province-maps.json` 清单校验单测），归档 `release/roundmap175-1.3.0-20261211/roundmap175-1.3.0-debug.apk`（`12,225,946 B`，SHA-256 `E58293C0…84847B8`）并已安装至 `ZY22KN3V2B`。
+
+## 2026-12-11 — 彻底修复“地图跳来跳去”：双指锚点防抖缩放 + 定位防瞬移与航向稳定器（`1.5.29-hud-175` + `圆屏路网 v1.2.3`，已真机双端实测）
+- **根因定位（真机 `COM17` 串口 + `ZY22KN3V2B` `dumpsys location` 实证）**：
+  1. `CST9217` 1.75″ 小圆屏双指捏合易出现单帧丢点（`2 -> 1 -> 2`）、容性毛刺与单指先抬骤跳；旧版逐帧累乘比例并在捏合途中持续回传蓝牙重投影，导致缩放来回跳变、路网集合闪动；
+  2. 手机端室内 `GPS_PROVIDER` 与粗略 `NETWORK_PROVIDER`（精度 `116 m`）实测相差 **158 米**，GPS 稍停 `8 s` 即瞬移至基站坐标再跳回，且静止 GPS 存在 10m+ 漂移；
+  3. 手机 `ROTATION_VECTOR` 无平滑无死区，竖持手机触发欧拉角 180° 万向节死锁翻转，且车速 `< 1.2 m/s`（等红灯/静止）立刻切回晃动的手机磁力计；
+  4. `LiveMapFrameEncoder.buildFrame` 在 `3 <-> 4` 条路边界反复触发 `0.52×` 自动缩远翻倍跳变。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.29-hud-175`）**：
+  - [touch.h](amapnavi175/touch.h) / [touch.cpp](amapnavi175/touch.cpp)：重构为**连续 3 帧有效双指确认 + 锚点绝对累计比例**（最小指距 `44 px`、单帧 `> 85 px` 毛刺剔除、EMA 平滑 + `3%` 死区、`110 ms` 单指短暂丢点桥接不重置锚点、松手 3 帧历史防抬手骤跳回退）；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：双指捏合期间冻结底图路网集合，仅以锚点比例本地 40 FPS 顺滑缩放；松手时使用无锁直发 `g_chJson->notify(buf, len, connHandle)` 同步目标缩放并在 `900 ms` 同步窗内丢弃在途旧缩放帧防回弹；放宽静止兜底重绘至 `1500 ms` 并显式跟踪分钟/路口变化；`[LM]` 日志补充 `z=cur/frame` 诊断字段，版本升级至 `1.5.29-hud-175`。
+- **独立 Android App：`android-roundcast/`（`v1.2.3`，`versionCode=6`）**：
+  - 新增 [MapMotionStabilizer.kt](android-roundcast/app/src/main/java/com/roundmap/link175/MapMotionStabilizer.kt)：实现 GPS `90 s` 保底（拒绝在已有 GPS 锁定时回跳 `> 55 m` 粗略网络定位，杜绝 158m 瞬移）、静止 `10–22 m` 漂移锚点死区、行车航向等红灯 `5 min` 锁定、静止指南针 `15°` 死区以及导航态高德坐标/航向持续保持；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：`onSensorChanged` 针对竖持姿态（`|rotMatrix[8]| < 0.45`）自动 `remapCoordinateSystem(AXIS_X, AXIS_Z)` 消除万向节死锁，叠加 `sin/cos` 圆周低通滤波（`α=0.10`）；静止无变化时跳过冗余路网重投影（仅每 `2.5 s` 保活续期）；过滤室内多径低精度 GPS 毛刺；
+  - [OfflineRoadAndSignalStore.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OfflineRoadAndSignalStore.kt)：仅在视野完全空白（`0` 条路段）时才触发 `0.52×` 兜底扩圈，消除 3↔4 条路边界翻倍跳变。
+- **验证与实机部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` 全部 9 项单测通过（新增室内 158m 防瞬移、漂移死区、指南针防抖与等红灯锁向测试），归档 `release/roundmap175-1.2.3-20261211/roundmap175-1.2.3-debug.apk`（`12,176,794 B`，SHA-256 `8997BD40…CA135332`）并安装至 `ZY22KN3V2B`；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26 全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功，`esptool image-info` Checksum `0x89` valid，归档 `release/fw175-1.5.29-20261211/amapnavi175-1.5.29-hud-175.bin`（`1,509,344 B`，SHA-256 `47DD5DF5…64F76CB`）；
+  - 安全刷写 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重 `verify-flash` 一致，`pt` 与 `otadata` 逐字节未变；实机联测静止相隔 3 秒双抓屏对比 **0 / 217,156 像素差异**，静止刷新带宽下降约 70%（`+177 bands/5s`、`timeouts=0`、`jsondrop=0`），`zoom 65 -> 100` 双向锁定 `z=65/65 -> z=100/100` 无回弹。
+
+## 2026-12-11 — 1.75″ 屏端双指捏合自由缩放（BLE 双向动态重投影）+ 路网整体加粗与零重绘加速（`1.5.28-hud-175` + `圆屏路网 v1.2.2`，已真机双端实测）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.28-hud-175`）**：
+  - [touch.h](amapnavi175/touch.h) / [touch.cpp](amapnavi175/touch.cpp)：升级 `CST9217` 为原生双指多点追踪（`getPoint(tx, ty, 2)`），支持**双指分开/收拢连续比例缩放**（`pinchScaleX100` / `pinchEnd`，并自动隔离松手误滑）及**双击屏幕一键复位 `1.0×`**；
+  - [live_map_parse.h](amapnavi175/live_map_parse.h)：从 `FFE2 type=2` 包头预留字节 `8..9` 解析 `zoomX100`（旧包 `0` 自动兼容为 `100`）；
+  - [live_map_render.h](amapnavi175/live_map_render.h) / [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - 重写 `lmLineThick` 为扫描线无重绘粗线+圆端帽光栅化，全面加粗矢量路网（`0..3` 级背景路扩至内宽 `5 / 7 / 7 / 9 px`、描边 `7 / 9 / 11 / 13 px`，橙色导航轨迹扩至 `13 px` 外框 + `9 px` 内芯）且耗时保持低位；
+    - 支持无按钮极简屏内即时缩放（`40%..260%`）与 1.8 秒视野半径浮标（如 `440米`）；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：为 `FFE1` 特征新增 `NIMBLE_PROPERTY::NOTIFY`，双指缩放时实时回传 `{"zoom":...}` 给手机端触发扩圈重投影，版本升级至 `1.5.28-hud-175`。
+- **独立 Android App：`android-roundcast/`（`v1.2.2`，`versionCode=5`）**：
+  - [BleDisplayClient.kt](android-roundcast/app/src/main/java/com/roundmap/link175/BleDisplayClient.kt)：自动订阅 `FFE1` `NOTIFY`（写 CCCD `0x2902`）并回调屏端控制消息；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt) / [OfflineRoadAndSignalStore.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OfflineRoadAndSignalStore.kt)：接收 `{"zoom":...}` 后动态扩大 OpenFreeMap 道路检索半径（最高 `1,200 m`）与高德轨迹裁剪框，按新比例尺重投影整圆路网并将 `zoomX100` 写入包头 `8..9` 字节。
+- **验证与实机部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` 全部 8 项单测通过（新增缩放比例编码单测），归档 `release/roundmap175-1.2.2-20261211/roundmap175-1.2.2-debug.apk`（`12,176,794 B`，SHA-256 `070F7DA7…CAFE3E4923`）并安装至 `ZY22KN3V2B`；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26 全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功，`esptool image-info` Checksum `0x3f` valid，归档 `release/fw175-1.5.28-20261211/amapnavi175-1.5.28-hud-175.bin`（`1,506,720 B`，SHA-256 `E7505363…23AFA2CD`）；
+  - 安全刷写 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重 `verify-flash` 一致，`pt` 与 `otadata` 逐字节未变；实机联测触发 `zoom 55` 成功经 BLE Notify 驱动手机重投影 `ppm=0.72 -> 0.40`（`440米` 视野）并满屏出路，466×466 抓屏确认加粗路网平滑饱满、`jsondrop=0`。
+
+## 2026-12-11 — 修复 1.75″ 与手机端明暗主题切换冲突、亮度触控下溢及 BLE 并发写丢包（`1.5.27-hud-175` + `圆屏路网 v1.2.1`，已真机实测通过）
+- **根因定位**：
+  1. 手机端每秒常规心跳都会携带当前 `theme_mode` / `bright`，固件此前无条件覆盖本地状态，导致在 1.75″ 屏上长按切深浅主题或上下滑调亮度 0.5 秒后立即被手机弹回；
+  2. 固件 `handleTouch()` 下滑调暗时 `setBrightness(g_bright - 20)` 发生无符号 `uint8_t` 下溢（`15 - 20 = 251 -> 100%`），导致最暗再下滑反而跳回最亮；
+  3. 安卓端拖动亮度滑块或切换主题时，`updateSettings` 同时触发 `FFE1 JSON` 与 `FFE2` 大包并发写入，在 Android 13+ 易触发 `ERROR_GATT_WRITE_REQUEST_BUSY` 被静默丢弃；且原 CO5300 亮度为线性映射，在 AMOLED 上中高亮度段肉眼差异偏小。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.27-hud-175`）**：
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：引入 `g_lastRemoteTheme / g_lastRemoteBright / g_lastThemeRev / g_lastBrightRev` 变更驱动同步，仅当远端值真正变化或收到手机显式操作递增的 `theme_rev / bright_rev` 时才覆盖屏幕状态，彻底解决屏端触控与手机端抢控制权；修复下滑亮度无符号下溢；新增 `dark / light / bright <15..100>` 串口联调命令；
+  - [panel_co5300.cpp](amapnavi175/panel_co5300.cpp)：改为 Gamma 2.0 视觉感知亮度曲线（`12 + 243 * t^2`，让 `15%..100%` 每档肉眼明暗层次均匀清晰），并在休眠唤醒后重新写入 `CO5300_W_WCTRLD1 = 0x20` 确保亮度寄存器常驻生效。
+- **独立 Android App：`android-roundcast/`（`v1.2.1`，`versionCode=4`）**：
+  - [BleDisplayClient.kt](android-roundcast/app/src/main/java/com/roundmap/link175/BleDisplayClient.kt)：将 `FFE1` 与 `FFE2` 合并为统一串行 GATT 写队列（`FFE1 JSON` 永远优先于 `FFE2` 二进制，遇 `BUSY` 自动重试并保留最新一帧，杜绝滑块/主题丢包）；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：按变更类型精细分流并递增 `theme_rev / bright_rev`（仅调亮度只发轻量 `FFE1` 不重绘路网与位图；仅改 APP 主题不发多余 BLE）。
+- **验证与实机部署**：
+  - 安卓端：`./gradlew.bat testDebugUnitTest assembleDebug` 全部通过，归档 `release/roundmap175-1.2.1-20261211/roundmap175-1.2.1-debug.apk`（`12,176,798 B`，SHA-256 `C43C57BE…19D02EA75`）并安装至 `ZY22KN3V2B`；
+  - 固件端：`.\BUILD.ps1 -Target HarmonyChecks` **26/26 全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功，`esptool image-info` Checksum `0x30` valid，归档 `release/fw175-1.5.27-20261211/amapnavi175-1.5.27-hud-175.bin`（`1,503,872 B`，SHA-256 `03E524EE…AED595AC`）；
+  - 安全刷写 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重 `verify-flash` 一致，`pt` 与 `otadata` 逐字节未变；实测屏端切换 `dark` + `bright 40` 后在手机持续 1Hz 心跳下稳定保持 `dark=1` 与 `40%` 亮度不再反弹，夜间 466×466 抓屏观感锐利。
+
+## 2026-12-11 — 1.75″ 顶部导航转向区全透明化 + 三圆圈激活放大/胶囊外超大数字红绿灯（`1.5.26-hud-175`，已安全刷写校验）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.26-hud-175`）**：
+  - [navi_text.h](amapnavi175/navi_text.h) / [navi_text.cpp](amapnavi175/navi_text.cpp)：新增原生帧缓冲混合的 `naviDrawTextHalo` / `naviDrawTextCenterHalo`，彻底去除文字外矩形底块，以防遮挡描边实现真透明悬浮渲染；
+  - [navi_icons.h](amapnavi175/navi_icons.h) / [navi_icons.cpp](amapnavi175/navi_icons.cpp)：新增 `naviDrawActionIconHalo`，支持高德官方转向图标透明底 + 保护描边绘制；
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：
+    - 导航顶部时钟、转向箭头、下路口距离与 `FFE2 areaId=2` 下一路名中文位图（新增 `lmDrawNextRoadTransparent`）全面改为**全透明背景 + 底图同色描边**，浅灰路网与橙色导航轨迹可直通顶部视野；
+    - 底部红绿灯升级为 `lmDrawTrafficLightHud`：**左侧紧凑胶囊仅保留红·黄·绿三圆圈**（未激活 `r=8.2 px` 暗灰，当前激活灯自动放大至 `r=15.5 px` 并配柔光外晕与 3D 高光点，三灯间距随激活灯位动态微调），**右侧胶囊外直接显示超大号纯数字倒计时**（40px 逻辑字号 / 52px 物理大字、3 位数自适应 32px，带高对比防遮挡描边，无中文无“秒”字），同时适用于导航态与巡航领航态；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：升级 `kFwVersion = "1.5.26-hud-175"`。
+- **验证与实机部署**：
+  - `.\BUILD.ps1 -Target HarmonyChecks` **26/26 套件全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功，`esptool image-info` Checksum `0x5a` 与 Validation hash 均 valid，归档 `release/fw175-1.5.26-20261211/amapnavi175-1.5.26-hud-175.bin`（`1,503,264 B`，Flash 47%，RAM 21%，SHA-256 `5FD3AA8A…CDA74CF1`）；
+  - 安全刷写 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重独立 `verify-flash` 一致，`pt`（`0bcf1787…`）与 `otadata`（`f94c5d78…`）逐字节未变；串口确认 `NaviRelay-175` 自动回连正常、`timeouts=0`、`jsondrop=0`。
+
+## 2026-12-11 — 1.75″ 路网中心车标升级为大号 3D 立体车标（`1.5.25-hud-175`，已实机抓屏核验）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.25-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：新增原生 466×466 物理像素绘制的 `lmDraw3DVehicleBeacon` 替代原平扁小圆标，包含：**柔和椭圆地面投影** + **3D 圆柱金属厚度底座**（半径 `32 px`，垂向厚度 `5 px`）+ **光泽白色外圈与微凹渐变表盘** + **大尺寸 2×2 超采样抗锯齿双棱面立体蓝白箭头**（亮面天蓝 + 暗面钴蓝 + 中脊高光棱线 + 底部深海蓝立体厚度与投射阴影），并将当前路名胶囊由 `pillY=216` 下移至 `224` 留出舒适视觉呼吸感；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：升级 `kFwVersion = "1.5.25-hud-175"`。
+- **验证与实机部署**：
+  - `.\BUILD.ps1 -Target HarmonyChecks` **26/26 套件全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功，`esptool image-info` Checksum `0x25` 与 Validation hash 均 valid，归档 `release/fw175-1.5.25-20261211/amapnavi175-1.5.25-hud-175.bin`（`1,499,808 B`，SHA-256 `1BB029FC…7E690278`）；
+  - 安全刷写 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重独立 `verify-flash` 一致，`pt`（`0bcf1787…`）与 `otadata`（`f94c5d78…`）逐字节未变；466×466 `FB565 dump` 实屏图确认大号 3D 立体车标边缘平滑无锯齿、立体光影层次清晰、`ui=9ms`、`jsondrop=0`。
+
+## 2026-12-11 — 1.75″ 路网配色焕新：浅灰极简路网 + 鲜橙色导航轨迹（`1.5.24-hud-175`，已实机抓屏核验）
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.24-hud-175`）**：
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：将矢量路网底图与 `0..3` 级背景道路整体调整为**日/夜中性浅灰极简配色**（日间 `#EEF0F3` 浅灰底 + `#B4BCC6` 浅灰描边与 `#C6CDD6/#DFE4EA/#F5F7F9/#FFFFFF` 灰白分级路段，夜间 `#11151A` 深灰底 + 浅灰分级路段，去除原主干道橙黄色避免与轨迹冲突），并将导航规划轨迹统一升级为**高对比鲜橙色**（主轨 `#FF7A00` / 夜间 `#FF8414` + 深橙外描边，缓行深橙 `#FF5500`，拥堵红 `#E52E2E`），卡片边框与车标光晕同步调至协调中性灰；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：升级 `kFwVersion = "1.5.24-hud-175"`。
+- **验证与实机部署**：
+  - `.\BUILD.ps1 -Target HarmonyChecks` **26/26 套件全通过**；`.\BUILD.ps1 -Target Firmware175` 编译成功，`esptool image-info` Checksum `0x6d` 与 Validation hash 均 valid，归档 `release/fw175-1.5.24-20261211/amapnavi175-1.5.24-hud-175.bin`（`1,497,856 B`，SHA-256 `838352E5…53B48ED7`）；
+  - 安全刷写 `COM17`（MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重独立 `verify-flash` 一致，`pt`（`0bcf1787…`）与 `otadata`（`f94c5d78…`）逐字节未变；实机高德模拟高速导航（`G4京港澳高速`，`200 km/h`）466×466 `FB565 dump` 确认浅灰路网 + 鲜橙色导航轨迹清晰锐利、`jsondrop=0`、`ui=7ms`。
+
+## 2026-12-11 — 「圆屏路网」v1.2.0 接入高德 `type=2` 实时规划导航轨迹与路况着色 + 1.75″ 接收端彩色轨迹渲染（`1.5.23-hud-175`，已真机抓屏核验）
+- **独立 Android App：`android-roundcast/`（`com.roundmap.link175`，`v1.2.0`，`versionCode=3`）**：
+  - [AmapAidlBridge.kt](android-roundcast/app/src/main/java/com/roundmap/link175/AmapAidlBridge.kt)：
+    - 新增 `type=2`（`highlightRoute` + `info[routeId].segmentInfo[].linkInfo[]`）完整 GCJ-02 规划轨迹解析（`parseType2RouteJson`），逐点经与车标同源的 `GeoMath.gcj02ToWgs84` 转换，并按高德实时路况 `status/fineStatus` 映射为 `roadClass=4`（畅通绿）、`5`（缓行黄）、`6`（拥堵红）；内置 `pathId` 变更 / 5s 节流缓存避免高频重解析 28 KB 轨迹，导航结束或超时自动清空；
+    - 同步将 `type=13` 实时红绿灯事件接入 `parseType12`，并清理临时调试日志；
+  - [OfflineRoadAndSignalStore.kt](android-roundcast/app/src/main/java/com/roundmap/link175/OfflineRoadAndSignalStore.kt)：
+    - `LiveMapFrameEncoder.buildFrame` 新增 `routeSegmentsWgs84` 轨迹通道：±0.009° 局部窗口裁剪 → 车头向上投影与 Liang-Barsky 视口裁剪 → Douglas-Peucker 折线保形抽稀（上限 `26` 段，自动保证不丢失拐角），**强制置于 `52` 段编码最前位**，绝不被高密度背景街道挤出；线协议 `roadClass` 扩展至 `0..6`（仍保持单包 `≤ 504 B`）；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：将导航态规划轨迹接入实时路网推屏并在新路线到达时即时刷新；新增 `300 ms` 增量 JSON 限频（转向/导航态/读秒变更即时透传），将导航期 BLE 帧率稳定至 ~12 帧/5s、`jsondrop=0`。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.23-hud-175`）**：
+  - [live_map_parse.h](amapnavi175/live_map_parse.h)：将 `roadClass` 掩码由 `0x03u` 扩至 `0x07u`（`0..3` 普通道路、`4` 畅通轨迹、`5` 缓行轨迹、`6` 拥堵轨迹，100% 向后兼容旧包）；
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：在普通背景道路之上、车标与 HUD 卡片之下新增两遍式**高对比度导航轨迹带**（深色外描边半径 `5` + 鲜明绿/琥珀/红填充半径 `3`，无接缝连续圆角过渡，日夜双主题独立调色）；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：升级 `kFwVersion = "1.5.23-hud-175"`，并在 `[LM]` 周期日志新增轨迹段计数 `trk=%u`。
+- **验证与实机部署**：
+  - 单元测试：`android-roundcast` `./gradlew.bat testDebugUnitTest assembleDebug` 全部 7 项单测通过（含 `type=2` 轨迹路况解析与高密度城市路网不挤出验证），归档 `release/roundmap175-1.2.0-20261211/roundmap175-1.2.0-debug.apk`（`12,160,410 B`，SHA-256 `061E81FF…1399B780`）；`.\BUILD.ps1 -Target HarmonyChecks` **26/26 套件全通过**；
+  - 1.75″ 固件：`.\BUILD.ps1 -Target Firmware175` 编译通过，`esptool image-info` Checksum `0xd8` 与 Validation hash 均 valid，归档 `release/fw175-1.5.23-20261211/amapnavi175-1.5.23-hud-175.bin`（`1,497,872 B`，`app0` `0x10000..0x17db0f`，SHA-256 `33401290…BC5595BD`）；
+  - 实机刷写与抓屏校验：`COM17`（ESP32-S3 MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重独立 `verify-flash` 一致，`pt`（`0bcf1787…`）与 `otadata`（`f94c5d78…`）逐字节未变；在 Motorola `ZY22KN3V2B` 实测加载高德 `pathId=1635235630` 共 `574` 段轨迹，`COM17` 实报 `[LM] segs=52 trk=10 ... nav=1 act=3 next=28 dist=49822` 且 `jsondrop=0`，466×466 `FB565 dump` 实屏图确认翠绿色粗轨与 OpenFreeMap 街道、车标及前方 28 米右转提示完全对齐。
+
+## 2026-12-11 — 「圆屏路网」v1.1.0 接入高德三服务联动与广播兜底 + 1.75″ 接收端路网版实时导航叠层（`1.5.22-hud-175`，已真机高德实跑校验）
+- **独立 Android App：`android-roundcast/`（`com.roundmap.link175`，`v1.1.0`，`versionCode=2`）**：
+  - 新增 [AmapAidlBridge.kt](android-roundcast/app/src/main/java/com/roundmap/link175/AmapAidlBridge.kt) 与本地 AIDL 编译任务：
+    - 主通道高优先级绑定 `com.autonavi.minimap / AmapLinkService`（`Action=NAVIGATION_SERVICE`，`flags=0x1049 = BIND_AUTO_CREATE|BIND_ABOVE_CLIENT|BIND_IMPORTANT|BIND_INCLUDE_CAPABILITIES`），自动完成 `authenticate()` / `registerListener()` / `cmd=5/7` 轮询、`AES-256-GCM` 解密、大包 `onAmapCallbackWithFd` 读取，解析 `type=4/5/12/14/16/21/27/200`（实时转向、距离、ETA、车速、限速、三向红绿灯、车道线与 GCJ-02→WGS-84 实时/模拟导航坐标）；
+    - 伴随绑定 `TrafficLightNewService` 与 `AMapImmerseNaviService`（兼容后台巡航与进程保活钩子），并动态注册 `AUTONAVI_STANDARD_BROADCAST_SEND` 作为车机/兼容版兜底；
+  - [RoundCastService.kt](android-roundcast/app/src/main/java/com/roundmap/link175/RoundCastService.kt)：导航态下以高德实时定位驱动 OpenFreeMap 矢量路网，新增 `fitJsonToBudget(<=500 B)` 预算保护确保完整导航包永不因超长被 BLE 丢弃，同时推送 `FFE2 areaId=1/2/4`（当前/下一路名位图）；
+  - [MainActivity.kt](android-roundcast/app/src/main/java/com/roundmap/link175/MainActivity.kt)：首页新增高德导航实时联动卡片及「打开高德地图 / 重连高德服务」快捷操作。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.22-hud-175`）**：
+  - [live_map_render.h](amapnavi175/live_map_render.h) / [live_map_render.cpp](amapnavi175/live_map_render.cpp)：在 466×466 矢量路网上方新增圆屏安全边距的**实时导航叠层**（顶部时钟胶囊 + 官方高德转向箭标/下路口距离/`FFE2 areaId=2` 双线性抗锯齿下一路名卡片 + 左侧旋转北向罗盘 + 右侧实时车速与红圈限速牌 + 居中车标与 `areaId=4` 当前路名胶囊 + 底部红绿灯倒计时/剩余里程与 ETA 胶囊），非导航态保持 `1.5.21` 巡航样式；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：路网版（`g_remoteLayout==0`）导航期间保持 `UI_ROADMAP` 并随导航状态与 `areaId=1/2/4` 位图即时重绘；切换「经典版」或右滑手势则无缝进入经典全屏 `UI_NAV`。
+- **验证与实机部署**：
+  - 单元测试：`android-roundcast` `./gradlew.bat testDebugUnitTest assembleDebug` 全部通过（归档 `release/roundmap175-1.1.0-20261211/roundmap175-1.1.0-debug.apk`，`12,160,410 B`，SHA-256 `451C532E…268F15B5B`）；`.\BUILD.ps1 -Target HarmonyChecks` **26/26 套件全通过**；
+  - 1.75″ 固件：`.\BUILD.ps1 -Target Firmware175` 编译通过，`esptool image-info` Checksum `0x01` 与 Validation hash 均 valid，归档 `release/fw175-1.5.22-20261211/amapnavi175-1.5.22-hud-175.bin`（`1,497,536 B`，`app0` `0x10000..0x17d9bf`，SHA-256 `8E1FFDC5…52296E50`）；
+  - 实机刷写与联调：`COM17`（ESP32-S3 MAC `80:45:6b:34:17:e8`）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重独立 `verify-flash` 一致，`pt`（`0bcf1787…`）与 `otadata`（`f94c5d78…`）逐字节未变；在 Motorola `ZY22KN3V2B` 启动高德实车路线导航，实测 `com.roundmap.link175` 成功三服务绑定高德并在 1.75″ 实屏 `466×466 FB565 dump` 稳定呈现高德转向箭头、下路口距离、中文字路名、实时车速、剩余里程/ETA 与实时 OpenFreeMap 街道。
+
+## 2026-12-11 — 独立「圆屏路网」Android App (`com.roundmap.link175` v1.0.0) + 1.75″ 接收端自动显图、日夜双配色、北向罗盘与中文路名升级（`1.5.21-hud-175`，已实机刷写校验）
+- **全新独立 Android App：`android-roundcast/`（应用名「圆屏路网」，包名 `com.roundmap.link175`，`v1.0.0`）**：
+  - 与原 `android-navigation/`（`com.example.myapplication`）完全隔离，可同机共存；
+  - 参照《手机无线便携投屏》交互与柔和绿白卡片视觉打造 **「首页 / 主题 / 设置」** 三页 Material 3 界面：
+    - 首页：连接 `NaviRelay-175` 主卡片、本次里程统计与清零、实时位置/当前道路/方向/内置东莞 OSM 红绿灯路口库状态；
+    - 主题：APP 主题（跟随系统/浅色/深色）、便携屏显示模式（自动 07:00/19:00、日间、夜间）、便携屏主题（经典版/路网版双圆屏可视化预览图 + 经典版待机页切换）；
+    - 设置：管理屏幕、屏幕亮度滑块（20%–100%）、地图设置（仅在线/仅离线/在线优先/离线优先 4 选 1 弹窗 + 离线地图与路口库 SAF 导入及在线瓦片缓存清理）、版本信息、返回待机、解绑设备；
+  - 新增纯 Kotlin `OpenFreeMapEngine.kt`（Zoom 14 MVT v2 Protobuf 解码 `transportation` + `transportation_name`，自动拉取 `https://tiles.openfreemap.org/backup_planet` 并支持内存 LRU + 磁盘缓存，无需手动导包即可在全球自动出全等级街道与中文当前路名）、`GeoMath.kt`（Liang-Barsky 精确视口裁剪防止跨屏高速路段被误丢）、`OfflineRoadAndSignalStore.kt`（内置东莞 4,653 路口 `.als1` + 离线 `.alr1` 兜底 + 52 路段/4 信号点 + 航向角单包 ≤ 504 B 编码）、`TextBitmapRenderer.kt`（`FFE2 areaId=4` 2-bit 超采样中文路名推送）。
+- **1.75″ 接收端固件（`amapnavi175/`，`1.5.21-hud-175`）**：
+  - [live_map_parse.h](amapnavi175/live_map_parse.h)：上限扩至 `52` 条线段，并从包头 `6..7` 字节解析 `headingTenths`（`0..3599`）供动态北向罗盘使用；
+  - [ui_round.h](amapnavi175/ui_round.h) / [ui_round.cpp](amapnavi175/ui_round.cpp)：新增 `uiSetDark(bool)` 支持手机端按自动/日间/夜间模式实时切换 1.75″ 配色；
+  - [live_map_render.cpp](amapnavi175/live_map_render.cpp)：新增**日间浅蓝底 + 夜间深蓝底**双套 466×466 抗锯齿描边路网配色、居中蓝白导航箭头圆标、正下方 `FFE2 areaId=4` 中文路名圆角胶囊、顶部时间+车速+旋转北向罗盘表盘、底部红绿灯/路口/连接状态胶囊；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：支持连接手机收到有效路网帧后自动进入 `UI_ROADMAP`（左/右滑手势与原导航自动弹出完全保留），并解析可选 `theme_mode` / `ui_layout` / `bright` 字段（100% 向后兼容原鸿蒙与双模式安卓端）。
+- **验证与实机部署**：
+  - 单元测试：`android-roundcast` `./gradlew.bat testDebugUnitTest assembleDebug` 全部通过（归档 `release/roundmap175-1.0.0-20261211/roundmap175-1.0.0-debug.apk`，`12,322,233 B`，SHA-256 `194A497F…EDF3F1A`）；`amapnavi175/tests/*` C++ 测试通过；`.\BUILD.ps1 -Target HarmonyChecks` **26/26 套件全通过**；
+  - 1.75″ 固件：`.\BUILD.ps1 -Target Firmware175` 编译通过，双通道无接缝道路渲染 + 顶部圆屏安全距时钟/车速/旋转罗盘 + `FFE2 areaId=4` 中文路名胶囊，归档 `release/fw175-1.5.21-20261211/amapnavi175-1.5.21-hud-175.bin`（`1,495,584 B`，`app0` `0x10000..0x17d21f`，SHA-256 `C5801513…DF578198`）；
+  - 实机刷写：`COM17`（ESP32-S3 QFN56 v0.2）仅写 `app0`，经 stub 与 ROM `--no-stub` 双重独立 `verify-flash` 一致，`pt` 与 `otadata` 逐字节未变。
+
+## 2026-12-11 — 1.75″ 接收端新增离线 OSM 红绿灯接近融合与 466×466 BLE 实时矢量路网（1.75″ `1.5.20-hud-175` + Android 独立双模式 `2.4.1-dual`，已实机刷写与安装校验）
+- **1.75″ 接收端（`amapnavi175/`，`1.5.20-hud-175`）**：
+  - 新增 [osm_signal_policy.h](amapnavi175/osm_signal_policy.h)（`0..500 m` / `≤ 5000 ms` 回绕安全单调 TTL）、[live_map_parse.h](amapnavi175/live_map_parse.h)（`FFE2 "NB" v2 type=2` 矢量路网帧解析）与 [live_map_render.cpp](amapnavi175/live_map_render.cpp)（在 466×466 物理 PSRAM 帧缓冲按 `CLIP_R=228` 原生绘制 4 级分级道路、路口信号点、居中车头向上箭头与顶/底 HUD）；
+  - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：启用 `kRoadmap = true` 但保持开机零 SD 卡挂载；在 `parseNavJson` 解析 `osm_sig_d / osm_sig_ttl_ms / lat / lon / hdg`（含心跳帧），在 `FFE2` 分流 `type=2` 实时矢量路网帧；支持待机/巡航/导航页左滑进入 466×466 实时路网页、右滑返回；保持 `kDeviceName = "NaviRelay-175"` 不变；
+  - [ui_round.cpp](amapnavi175/ui_round.cpp)：巡航页保持原 3D 胶囊三色灯箱与 56px 读秒不变，底部状态行在命中离线 OSM 红绿灯接近距离时高亮显示琥珀色 `前方路口 XX米`（无 OSM 距离时仍保持 `已连接 / 未连接`）。
+- **Android 独立双模式端（`android-navigation/`，`2.4.1-dual`，`versionCode=206`）**：
+  - 集成 `OsmCoordinateTransform.kt`、`OsmSignalApproachEngine.kt`（`ALS1` 按需 3×3 网格查询、低速锁向、2 次防抖、过线释放）与 `OsmRoadMapEngine.kt`（`ALR1` 局部检索与单包 ≤ 504 B `FFE2 type=2` 矢量编码）；
+  - 扩展 `TrafficPilotWireBudget.kt`（老化并限长 `osm_sig_d / osm_sig_ttl_ms`，无该字段时逐字节兼容基线）、`AndroidCruiseSpeedTracker.kt`、`BleNaviClient.kt`（`sendLiveMapPacket` 覆盖积压旧帧）、`NaviRelayService.kt`（同时支持系统 GPS 巡航、高德 SDK 实时/模拟导航与 AIDL 定位，以 ≤ 1 Hz 推屏）及 `MainActivity.kt`（「红绿灯」页新增暗夜风格离线 OSM 路口库/路网包 SAF 导入卡片与开关）。
+- **离线构库工具与东莞全境数据包**：
+  - 新增 `tools/offline-map/{build_signal_approaches.py, build_road_tiles.py, osm_pbf_reader.py}`；基于 OpenStreetMap（ODbL 1.0）生成并推送东莞全境 `output/dongguan-signals.als1`（129 网格、4,653 条主次干道红绿灯接近车道，453,078 B）与 `output/dongguan-roads-osm.alr1`（932 网格、197,518 条 4 级分级 WGS-84 路段，1,990,116 B）至手机 `/sdcard/Download/`。
+- **验证、归档与实机部署**：
+  - 回归测试：`amapnavi175/tests/{osm_signal_policy_compile_tests.cpp, live_map_rx_test.cpp}` 全通过；`.\BUILD.ps1 -Target HarmonyChecks` **26 套测试套件 0 失败**；`android-navigation\BUILD_ANDROID.ps1 -Target Checks` 全部单元测试通过（含新增 `OsmOfflineRoadmapTest`，在东莞六大片区实跑校验通过）；
+  - 1.75″ 固件：`.\BUILD.ps1 -Target Firmware175` 编译成功（Flash `1,491,831 B` / 47%，RAM `70,512 B` / 21%，`R:` 已解除），`esptool v5.6.0 image-info` Checksum `0x0c` 与 Validation hash 均 valid，归档至 `release/fw175-1.5.20-20261211/amapnavi175-1.5.20-hud-175.bin`（`1,492,080 B`，SHA-256 `ee51d957406544d330861267e271809e52cbcaa26dee1c2fa68dd7ca60d0b07a`）；
+  - 实机部署：仅写入 `COM17`（ESP32-S3 QFN56 v0.2，MAC `80:45:6b:xx:xx:xx`）激活分区 `app0`（`0x10000..0x17c46f`，擦除至 `0x17cfff`），经 stub 与 ROM `--no-stub` 双重独立 `verify-flash` 一致，写前后分区表（`0bcf1787…3feb2fcd`）与 `otadata`（`f94c5d78…0a17f0`）逐字节未变；串口 `dtr=False; rts=False` 重启日志确认 `Navigation receiver v1.5.20-hud-175 (ESP32-S3 1.75" 466x466 AMOLED)`、`CO5300` / `CST9217` / `AXP2101` 就绪、`NaviRelay-175`（`mtu=517`）正常连接，0 panic；同步安装 Android `2.4.1-dual`（`versionCode=206`，`102,649,275 B`，SHA-256 `087ad5a5…ca448a1`）至 Motorola 手机并冒烟确认自动连回 `NaviRelay-175`。
+
 ## 2026-12-10 — 现行 1.75″ 接收端、鸿蒙 App 与文档 BLE 广播名统一由 `NaviRelay-185` 改为 `NaviRelay-175`（鸿蒙 `1.3.43` + 1.75″ `1.5.19-hud-175`，标签 `milestone-20261210-h1.3.43-fw1.5.19`）
 - **双端 BLE 广播/扫描名统一与注释/文档对齐**：
   - [amapnavi175.ino](amapnavi175/amapnavi175.ino)：`kDeviceName` 由 `"NaviRelay-185"` 改为 **`"NaviRelay-175"`**，`kFwVersion` 升级至 **`"1.5.19-hud-175"`**；同步清理 [map_data.h](amapnavi175/map_data.h) 与 [json_rx_stream_test.c](amapnavi175/tests/json_rx_stream_test.c) 中的 1.85 残留注释；

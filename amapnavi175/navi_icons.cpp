@@ -1,6 +1,7 @@
 #include "navi_icons.h"
 
 #include <math.h>
+#include <stddef.h>
 #include "navi_text.h"
 
 // 车道子方向位掩码 (与生成脚本 gen_official_icons.py 一致)
@@ -71,6 +72,59 @@ static void drawMask(const uint8_t* mask, int mw, int mh, int x, int y,
       s_row[dx - x0] = on ? fg : bg;
     }
     gfx->rawBlit((int16_t)x0, (int16_t)dy, s_row, (int16_t)(x1 - x0), 1);
+  }
+}
+
+static void drawMaskHalo(const uint8_t* mask, int mw, int mh, int x, int y,
+                         int size, uint16_t fg, uint16_t halo, int haloR) {
+  uint16_t* fb = gfx->buffer();
+  if (!fb) return;
+  if (size <= 0) size = mw;
+  const int px = uiToPhys(x);
+  const int py = uiToPhys(y);
+  const int pw = uiToPhys(x + size) - px;
+  const float sc = (float)pw / (float)mw;
+  const int ph = (int)(mh * sc + 0.5f);
+  const int bpr = (mw + 7) / 8;
+  const int r = (haloR < 0) ? 0 : (haloR > 4 ? 4 : haloR);
+
+  auto sampleMask = [&](int sx, int sy) -> bool {
+    if (sx < px || sx >= px + pw || sy < py || sy >= py + ph) return false;
+    const int mx = (int)((sx - px) / sc);
+    const int my = (int)((sy - py) / sc);
+    if (mx < 0 || mx >= mw || my < 0 || my >= mh) return false;
+    return (mask[my * bpr + (mx >> 3)] & (0x80 >> (mx & 7))) != 0;
+  };
+
+  int x0 = px - r; if (x0 < 0) x0 = 0;
+  int y0 = py - r; if (y0 < 0) y0 = 0;
+  int x1 = px + pw + r; if (x1 > PANEL_W) x1 = PANEL_W;
+  int y1 = py + ph + r; if (y1 > PANEL_H) y1 = PANEL_H;
+  constexpr long kClipR2 = 228L * 228L;
+  const int r2 = r * r + 1;
+
+  for (int dy = y0; dy < y1; ++dy) {
+    const long dcy = (long)dy - PANEL_CY;
+    const long dcy2 = dcy * dcy;
+    uint16_t* dst = fb + (size_t)dy * PANEL_W;
+    for (int dx = x0; dx < x1; ++dx) {
+      const long dcx = (long)dx - PANEL_CX;
+      if (dcx * dcx + dcy2 > kClipR2) continue;
+      if (sampleMask(dx, dy)) {
+        dst[dx] = fg;
+      } else if (r > 0) {
+        bool near = false;
+        for (int oy = -r; oy <= r && !near; ++oy) {
+          for (int ox = -r; ox <= r; ++ox) {
+            if (ox * ox + oy * oy <= r2 && sampleMask(dx + ox, dy + oy)) {
+              near = true;
+              break;
+            }
+          }
+        }
+        if (near) dst[dx] = halo;
+      }
+    }
   }
 }
 
@@ -437,6 +491,39 @@ bool naviDrawActionIcon(int act, int x, int y, int size, uint16_t fg, uint16_t b
       drawFollow(c);
       break;
     }
+  }
+  return false;
+}
+
+bool naviDrawActionIconHalo(int act, int x, int y, int size, uint16_t fg,
+                            uint16_t halo, int haloRadiusPx) {
+  const int displayAct = (act == 65) ? 4 : (act == 66 ? 5 : act);
+  const NaviOfficialIconData* icon = findActionIcon(displayAct);
+  if (icon != nullptr) {
+    drawMaskHalo(icon->mask, icon->w, icon->h, x, y, size, fg, halo, haloRadiusPx);
+    return true;
+  }
+  // Vector fallback without opaque background box
+  IconCanvas c{x, y, (float)size / 64.0f, fg, false};
+  switch (displayAct) {
+    case 2: drawLeftTurn(c); break;
+    case 3: { IconCanvas m = c; m.mirror = true; drawLeftTurn(m); break; }
+    case 4: drawSlightLeft(c); break;
+    case 5: { IconCanvas m = c; m.mirror = true; drawSlightLeft(m); break; }
+    case 6: drawBackLeft(c); break;
+    case 7: { IconCanvas m = c; m.mirror = true; drawBackLeft(m); break; }
+    case 8: drawUTurnLeft(c); break;
+    case 19: { IconCanvas m = c; m.mirror = true; drawUTurnLeft(m); break; }
+    case 9: drawStraight(c); break;
+    case 11: case 17: case 21: case 23: case 25: case 27:
+      drawRoundabout(c, false); break;
+    case 12: case 18: case 22: case 24: case 26: case 28:
+      drawRoundabout(c, true); break;
+    case 14: drawTollGate(c); break;
+    case 16: drawTunnel(c); break;
+    case 15: drawArriveVector(c); break;
+    case 13: naviDrawTextCenterHalo("P", x + size / 2, y + size / 2 - 20, 40, fg, halo, haloRadiusPx); break;
+    default: drawFollow(c); break;
   }
   return false;
 }

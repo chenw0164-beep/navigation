@@ -147,12 +147,17 @@ void panelSetBacklight(uint8_t percent) {
     }
     return;
   }
-  const uint8_t level = (uint8_t)(((uint32_t)percent * 255u + 50u) / 100u);
+  // Perceptual gamma-2.0 brightness curve so 15%..100% steps are visibly even on AMOLED
+  const float t = (float)percent / 100.0f;
+  const uint8_t level = (uint8_t)(12.0f + 243.0f * t * t + 0.5f);
   if (!s_displayOn) {
     // CO5300 MIPI DCS 唤醒顺序: 先 SLPOUT (0x11) 等待 120ms，再 DISPON (0x29) 并恢复亮度，
     // 避免库自带 displayOn() 先 DISPON 后 SLPOUT 导致长时间熄屏后偶发唤醒异常
     s_bus.sendCommand(CO5300_C_SLPOUT);
     delay(CO5300_SLPOUT_DELAY);
+    s_bus.beginWrite();
+    s_bus.writeC8D8(CO5300_W_WCTRLD1, 0x20);
+    s_bus.endWrite();
     s_panel.setBrightness(0);
     s_bus.sendCommand(CO5300_C_DISPON);
     delay(20);

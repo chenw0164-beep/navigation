@@ -65,24 +65,24 @@ constexpr int32_t cruiseOverspeedExcessTenths(int32_t speedTenths, int32_t limit
 constexpr uint8_t cruiseOverspeedTargetIntensity(int32_t speedTenths, int32_t limitKph) {
   const int32_t excess = cruiseOverspeedExcessTenths(speedTenths, limitKph);
   if (excess <= 0) return 0u;
-  // 按限速值 1.15×（超速 15%）做平方缓升映射：刚超限速极淡（10），接近 1.15× 达最亮（255）
-  int32_t fullScale = (limitKph * 3 + 1) / 2;  // 15% over limit (in 0.1 km/h units)
+  // 只要超速立即给出清晰可见起点（96/255），到超速 12%（下限 3.0 km/h）平顺升至最亮（255）
+  int32_t fullScale = (limitKph * 12 + 5) / 10;  // 12% over limit (in 0.1 km/h units)
   if (fullScale < 30) fullScale = 30;
   const uint32_t clamped = (uint32_t)(excess >= fullScale ? fullScale : excess);
   const uint32_t span = (uint32_t)fullScale;
-  return (uint8_t)(10u + (clamped * clamped * 245u) / (span * span));
+  return (uint8_t)(96u + (clamped * 159u + (span >> 1)) / span);
 }
 
 constexpr uint8_t cruiseOverspeedRampStep(uint8_t current, uint8_t target, uint32_t dtMs) {
   if (current == target || dtMs == 0u) return current;
   if (dtMs > 500u) dtMs = 500u;
   if (target > current) {
-    uint32_t step = (dtMs * 140u) / 1000u;
+    uint32_t step = (dtMs * 420u) / 1000u;
     if (step == 0u) step = 1u;
     const uint32_t next = (uint32_t)current + step;
     return next >= target ? target : (uint8_t)next;
   }
-  uint32_t step = (dtMs * 220u) / 1000u;
+  uint32_t step = (dtMs * 280u) / 1000u;
   if (step == 0u) step = 1u;
   return step >= current || (uint32_t)current - step <= target
              ? target

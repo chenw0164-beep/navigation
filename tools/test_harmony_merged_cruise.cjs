@@ -502,8 +502,13 @@ test('navigation & cruise show camera badge only for speed-limit cameras ahead a
     assert.match(uiSrc, /s_edgeRamp >= 115u/);
     assert.match(uiSrc, /OverspeedLevel >= 165u/);
     assert.match(polSrc, /speedTenths < limitKph \* 11/);
-    assert.match(polSrc, /\(limitKph \* 3 \+ 1\) \/ 2/);
-    assert.match(polSrc, /clamped \* clamped \* 245u/);
+    if (fwDir === 'amapnavi175') {
+      assert.match(polSrc, /\(limitKph \* 12 \+ 5\) \/ 10/);
+      assert.match(polSrc, /96u \+ \(clamped \* 159u/);
+    } else {
+      assert.match(polSrc, /\(limitKph \* 3 \+ 1\) \/ 2/);
+      assert.match(polSrc, /clamped \* clamped \* 245u/);
+    }
     assert.match(uiSrc, /nav\.cruiseCamera/);
     assert.match(uiSrc, /effectiveNavSpeedLimit\(/);
     assert.match(uiSrc, /LIGHT_BAR_CY\s*=\s*255/);

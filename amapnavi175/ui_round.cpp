@@ -55,14 +55,14 @@ static bool s_dark = true;
 void paletteSetDark(bool dark) {
   s_dark = dark;
   if (dark) {
-    P.bg    = rgb565(0x04, 0x07, 0x0C);
+    P.bg    = 0x0000;
     P.card  = rgb565(0x0C, 0x14, 0x1E);
     P.line  = rgb565(0x1D, 0x2E, 0x40);
     P.text  = rgb565(0xF3, 0xF7, 0xFB);
     P.muted = rgb565(0x8C, 0xA0, 0xB4);
     P.amber = rgb565(0xFF, 0xC8, 0x57);
     P.green = rgb565(0x4B, 0xE0, 0x86);
-    P.red   = rgb565(0xFF, 0x55, 0x66);
+    P.red   = rgb565(0xFF, 0x2E, 0x2E);
     P.white = rgb565(0xFF, 0xFF, 0xFF);
   } else {
     P.bg    = rgb565(0xFA, 0xFB, 0xFD);
@@ -218,6 +218,10 @@ static void updateOverspeedEdgeGlow(uint8_t targetLevel, bool immediateReset = f
     else intensity = (uint8_t)(scaled + 0.5f);
   }
   gfx->setOverspeedEdge(intensity);
+}
+
+void uiUpdateOverspeedEdgeGlow(uint8_t targetLevel, bool immediateReset) {
+  updateOverspeedEdgeGlow(targetLevel, immediateReset);
 }
 
 static inline uint16_t trafficArcColor565(uint8_t status) {
@@ -517,7 +521,13 @@ static void drawDistance(const NavData& nav, bool force) {
 
 static void drawSpeed(const NavData& nav, bool force) {
   int spd = (nav.spd < 0) ? -1 : (int)(nav.spd + 0.5f);
-  const bool alert = (nav.navOverspeed || nav.navOverspeedLevel >= 165u) && spd >= 0;
+  if (spd < 0) {
+    const int32_t crRaw = cruiseValue(nav.cruiseSpeed, millis());
+    if (crRaw >= 0) spd = (int)((crRaw + 5) / 10);
+  }
+  const bool alert = (nav.navActive
+      ? (nav.navOverspeed || nav.navOverspeedLevel >= 165u)
+      : (nav.cruiseOverspeed || nav.cruiseOverspeedLevel >= 165u)) && spd >= 0;
   if (!force && spd == s_lastSpeed && alert == s_lastSpeedAlert) return;
   s_lastSpeed = spd;
   s_lastSpeedAlert = alert;
@@ -619,9 +629,9 @@ static void drawPhysicalTrafficLightBar(int boxX, int boxY, const TlBarStyle& st
     uint16_t offCore, offMid, offEdge;
   };
   const LampPal pals[3] = {
-    { rgb565(0xFF, 0xB8, 0xC0), rgb565(0xFF, 0x33, 0x4B), rgb565(0xD8, 0x14, 0x2C),
-      rgb565(0x7A, 0x08, 0x16), rgb565(0xFF, 0x34, 0x4C),
-      rgb565(0x48, 0x16, 0x1E), rgb565(0x2A, 0x0C, 0x11), rgb565(0x15, 0x06, 0x08) },
+    { rgb565(0xFF, 0xEE, 0xEE), rgb565(0xFF, 0x40, 0x40), rgb565(0xF2, 0x0E, 0x0E),
+      rgb565(0x8C, 0x00, 0x00), rgb565(0xFF, 0x20, 0x20),
+      rgb565(0x4E, 0x12, 0x12), rgb565(0x2E, 0x08, 0x08), rgb565(0x16, 0x03, 0x03) },
     { rgb565(0xFF, 0xF2, 0xBA), rgb565(0xFF, 0xC9, 0x3C), rgb565(0xDF, 0x8A, 0x00),
       rgb565(0x84, 0x49, 0x00), rgb565(0xFF, 0xC8, 0x38),
       rgb565(0x4A, 0x38, 0x13), rgb565(0x2B, 0x20, 0x09), rgb565(0x14, 0x0F, 0x04) },
@@ -887,8 +897,11 @@ static void drawLight(const NavData& nav, bool force) {
   }
   const bool active = !stale;
   const int8_t activeStatus = active ? status : -1;
-  const bool hasArrow = active && pilot && direction > 0;
-  const uint8_t dir = hasArrow ? direction : 0;
+  const uint8_t fallbackDir = (nav.act == 2 || nav.act == 4 || nav.act == 6) ? 1u
+                            : ((nav.act == 3 || nav.act == 5 || nav.act == 7) ? 3u
+                            : ((nav.act == 8 || nav.act == 19) ? 4u : 2u));
+  const bool hasArrow = active && (pilot ? (direction > 0) : true);
+  const uint8_t dir = hasArrow ? (pilot ? direction : fallbackDir) : 0;
   // Pilot color-only lamp (shown == 0) lights the lamp + arrow and renders "--" instead of "0".
   const int32_t secShown = active ? ((pilot && shown == 0) ? -1 : shown) : -1;
 
@@ -934,6 +947,16 @@ static void drawTrip(const NavData& nav, bool force) {
   slotDrawLeft(s_trip2, l2, TRIP_X, TRIP_Y2, 16, P.muted, P.bg, force);
 }
 
+static void drawPageDots(int activeSlot) {
+  const uint16_t onCol = s_dark ? rgb565(0x38, 0xBD, 0xF8) : rgb565(0x02, 0x84, 0xC7);
+  const uint16_t offCol = s_dark ? rgb565(0x28, 0x34, 0x44) : rgb565(0xB8, 0xC4, 0xD2);
+  constexpr int16_t y = 447;
+  for (int i = 0; i < 4; ++i) {
+    const int16_t cx = (int16_t)(PANEL_CX + (i * 2 - 3) * 8);
+    gfx->rawFillCircle(cx, y, (i == activeSlot) ? 4 : 2, (i == activeSlot) ? onCol : offCol);
+  }
+}
+
 static void drawNavAll(const NavData& nav, bool connected) {
   fillCircleContent(P.bg);
 
@@ -967,8 +990,11 @@ static void drawNavAll(const NavData& nav, bool connected) {
   naviBitmapFlush(1, true);
   naviBitmapFlush(2, true);
 
-  naviDrawActionIcon(nav.act, ICON_X, ICON_Y, ICON_SZ, P.amber, P.bg);
-  s_lastAct = nav.act;
+  const int effAct = (nav.navActive && nav.act > 0) ? nav.act : -1;
+  if (effAct > 0) {
+    naviDrawActionIcon(effAct, ICON_X, ICON_Y, ICON_SZ, P.amber, P.bg);
+  }
+  s_lastAct = effAct;
 
   drawTopQuarterProgressArc(nav, true);
   drawDistance(nav, true);
@@ -976,15 +1002,19 @@ static void drawNavAll(const NavData& nav, bool connected) {
   drawLight(nav, true);
   drawSpeedLimit(nav, true);
   drawSpeed(nav, true);
-  updateOverspeedEdgeGlow(nav.navOverspeedLevel);
+  drawPageDots(2);
+  updateOverspeedEdgeGlow(nav.navActive ? nav.navOverspeedLevel : nav.cruiseOverspeedLevel);
   (void)connected;
 }
 
 static void updateNav(const NavData& nav, bool connected) {
-  if (nav.act != s_lastAct) {
-    gfx->fillRect(ICON_X, ICON_Y, ICON_SZ, ICON_SZ, P.bg);
-    naviDrawActionIcon(nav.act, ICON_X, ICON_Y, ICON_SZ, P.amber, P.bg);
-    s_lastAct = nav.act;
+  const int effAct = (nav.navActive && nav.act > 0) ? nav.act : -1;
+  if (effAct != s_lastAct) {
+    gfx->fillRect(ICON_X - 1, ICON_Y - 1, ICON_SZ + 2, ICON_SZ + 2, P.bg);
+    if (effAct > 0) {
+      naviDrawActionIcon(effAct, ICON_X, ICON_Y, ICON_SZ, P.amber, P.bg);
+    }
+    s_lastAct = effAct;
   }
   drawTopQuarterProgressArc(nav, false);
   drawDistance(nav, false);
@@ -996,7 +1026,7 @@ static void updateNav(const NavData& nav, bool connected) {
   bitmapAnchorFit(2, SCREEN_CX, NEXT_Y, 1.20f, 26.0f, 250.0f);
   naviBitmapFlush(1, false);
   naviBitmapFlush(2, false);
-  updateOverspeedEdgeGlow(nav.navOverspeedLevel);
+  updateOverspeedEdgeGlow(nav.navActive ? nav.navOverspeedLevel : nav.cruiseOverspeedLevel);
   (void)connected;
 }
 
@@ -1047,6 +1077,7 @@ static void drawStandbyAll(const NavData& nav, bool connected) {
   slotDraw(s_bottom, "手机导航", SCREEN_CX, 287, 16, P.muted, P.bg, true);
   const char* diag = bootDiagText();
   if (diag && diag[0]) slotDraw(s_diag, diag, SCREEN_CX, 316, 16, P.amber, P.bg, true);
+  drawPageDots(0);
 }
 
 static void updateStandby(const NavData& nav, bool connected) {
@@ -1139,8 +1170,15 @@ static void updateCruise(const NavData& nav, bool connected, bool force) {
   char clock[8];
   snprintf(clock, sizeof(clock), "%s", nav.clock.length() >= 5 ? nav.clock.c_str() : "--:--");
   slotDraw(s_clock, clock, SCREEN_CX, 32, 32, P.text, P.bg, force);
-  slotDraw(s_status, connected ? "已连接" : "未连接", SCREEN_CX, 298, 20,
-           connected ? P.green : P.muted, P.bg, force);
+  const int32_t osmDist = osmSignalDistance(nav.osmSignal, now);
+  if (osmDist >= 0) {
+    char distText[32];
+    snprintf(distText, sizeof(distText), "前方路口 %ld米", (long)osmDist);
+    slotDraw(s_status, distText, SCREEN_CX, 298, 20, P.amber, P.bg, force);
+  } else {
+    slotDraw(s_status, connected ? "已连接" : "未连接", SCREEN_CX, 298, 20,
+             connected ? P.green : P.muted, P.bg, force);
+  }
 
   const int32_t rawSpeed = cruiseValue(nav.cruiseSpeed, now);
   const int32_t speed = rawSpeed < 0 ? -1 : (rawSpeed + 5) / 10;
@@ -1237,6 +1275,7 @@ static void drawCruiseAll(const NavData& nav, bool connected) {
   naviDrawTextCenter("km/h", 150, 171, 24, P.muted, P.bg);
   gfx->drawFastHLine(49, 205, 262, P.line);
   updateCruise(nav, connected, true);
+  drawPageDots(3);
 }
 
 // ---------------------------------------------------------------------------
@@ -1283,6 +1322,13 @@ void uiForceRedraw() { s_force = true; }
 
 void uiToggleTheme() {
   paletteSetDark(!s_dark);
+  naviBitmapSetColors(P.text, P.muted, P.bg);
+  s_force = true;
+}
+
+void uiSetDark(bool dark) {
+  if (dark == s_dark) return;
+  paletteSetDark(dark);
   naviBitmapSetColors(P.text, P.muted, P.bg);
   s_force = true;
 }

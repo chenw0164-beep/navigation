@@ -118,29 +118,27 @@ constexpr bool buttonWrap() {
 }
 static_assert(buttonWrap(), "short button works across millis rollover");
 
-// Progressive 1.15x quadratic overspeed intensity (faint -> brightest) & smooth ramp
+// Progressive 1.12x overspeed intensity (immediately visible onset -> brightest) & responsive ramp
 static_assert(cruiseOverspeedTargetIntensity(600, 60) == 0, "at limit produces zero glow");
 static_assert(cruiseOverspeedTargetIntensity(-1, 60) == 0, "missing speed produces zero glow");
 static_assert(cruiseOverspeedTargetIntensity(700, -1) == 0, "missing limit produces zero glow");
-static_assert(cruiseOverspeedTargetIntensity(610, 60) > 0 && cruiseOverspeedTargetIntensity(610, 60) <= 15,
-              "slight +1 km/h overspeed starts ultra-faint");
+static_assert(cruiseOverspeedTargetIntensity(610, 60) >= 110 && cruiseOverspeedTargetIntensity(610, 60) <= 130,
+              "slight +1 km/h overspeed is immediately visible");
 static_assert(cruiseOverspeedTargetIntensity(630, 60) > cruiseOverspeedTargetIntensity(610, 60) &&
-                  cruiseOverspeedTargetIntensity(630, 60) <= 40,
-              "+5% (+3 km/h on 60) stays gentle faint red");
-static_assert(cruiseOverspeedTargetIntensity(650, 60) > cruiseOverspeedTargetIntensity(630, 60) &&
-                  cruiseOverspeedTargetIntensity(650, 60) < 95,
-              "+8.3% (+5 km/h on 60) is moderate light red");
-static_assert(cruiseOverspeedTargetIntensity(660, 60) >= 115 && cruiseOverspeedTargetIntensity(660, 60) <= 125,
-              "+10% (1.10x) reaches clear medium warning");
-static_assert(cruiseOverspeedTargetIntensity(680, 60) > 180 && cruiseOverspeedTargetIntensity(680, 60) < 255,
-              "+13.3% approaches full brightness");
-static_assert(cruiseOverspeedTargetIntensity(690, 60) == 255, "1.15x (69 on 60) reaches brightest warning");
-static_assert(cruiseOverspeedTargetIntensity(840, 80) <= 40, "80 limit +5% stays gentle faint");
-static_assert(cruiseOverspeedTargetIntensity(920, 80) == 255, "1.15x (92 on 80) reaches brightest warning");
-static_assert(cruiseOverspeedTargetIntensity(1260, 120) <= 40, "highway +5% (126 on 120) stays gentle faint");
-static_assert(cruiseOverspeedTargetIntensity(1380, 120) == 255, "1.15x (138 on 120) reaches brightest warning");
-static_assert(cruiseOverspeedRampStep(0, 255, 33) > 0 && cruiseOverspeedRampStep(0, 255, 33) < 15,
-              "red ring never snaps immediately from 0 to full intensity");
+                  cruiseOverspeedTargetIntensity(630, 60) >= 155,
+              "+5% (+3 km/h on 60) shows clear red ring");
+static_assert(cruiseOverspeedTargetIntensity(660, 60) > cruiseOverspeedTargetIntensity(630, 60) &&
+                  cruiseOverspeedTargetIntensity(660, 60) >= 220,
+              "+10% (1.10x) reaches strong warning");
+static_assert(cruiseOverspeedTargetIntensity(680, 60) == 255, "1.12x+ (68 on 60) reaches brightest warning");
+static_assert(cruiseOverspeedTargetIntensity(840, 80) >= 155 && cruiseOverspeedTargetIntensity(840, 80) < 180,
+              "80 limit +5% shows clear red ring");
+static_assert(cruiseOverspeedTargetIntensity(900, 80) == 255, "1.12x+ (90 on 80) reaches brightest warning");
+static_assert(cruiseOverspeedTargetIntensity(1260, 120) >= 155 && cruiseOverspeedTargetIntensity(1260, 120) < 180,
+              "highway +5% (126 on 120) shows clear red ring");
+static_assert(cruiseOverspeedTargetIntensity(1350, 120) == 255, "1.12x+ (135 on 120) reaches brightest warning");
+static_assert(cruiseOverspeedRampStep(0, 255, 33) >= 10 && cruiseOverspeedRampStep(0, 255, 33) <= 20,
+              "red ring ramps in responsively without snapping immediately to full");
 static_assert(cruiseOverspeedRampStep(255, 0, 33) < 255 && cruiseOverspeedRampStep(255, 0, 33) > 235,
               "red ring fades out smoothly rather than cutting abruptly");
 

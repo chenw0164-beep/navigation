@@ -18,6 +18,7 @@ void displayBegin() {
 void backlightSet(uint8_t percent) {
   if (percent > 100) percent = 100;
   s_blPercent = percent;
+  if (gfx != nullptr) gfx->waitFlushDone();
   panelSetBacklight(percent);
 }
 

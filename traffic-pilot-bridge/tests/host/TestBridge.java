@@ -168,13 +168,19 @@ public final class TestBridge {
         check(last(c).contains("\"source_last_req_ms\":123456789"), "repeat does not fabricate SDK freshness");
         check(last(c).contains("\"sent_elapsed_ms\":2000"), "separate monotonic sender age");
         vector("unchanged_source_timestamp",last(c));
+        boolean sawPrimary = false, sawRoundcast = false;
         for(int i=0;i<c.sent.size();i++) {
             Intent in=c.sent.get(i);
             check(LocalBridge.ACTION.equals(in.action), "explicit action");
-            check(LocalBridge.RECEIVER_PACKAGE.equals(in.packageName), "explicit receiver package");
+            boolean isPrimary = LocalBridge.RECEIVER_PACKAGE.equals(in.packageName);
+            boolean isRoundcast = LocalBridge.ROUNDCAST_PACKAGE.equals(in.packageName);
+            check(isPrimary || isRoundcast, "explicit receiver package");
+            if (isPrimary) sawPrimary = true;
+            if (isRoundcast) sawRoundcast = true;
             check(LocalBridge.PERMISSION.equals(c.permissions.get(i)), "signature permission required from receiver");
             check(in.payload.getBytes("UTF-8").length<=BridgePayload.MAX_PAYLOAD_BYTES,"payload cap");
         }
+        check(sawPrimary && sawRoundcast, "both explicit receivers receive signature broadcast");
         LightHandler.result.status=10;
         Handler.runOne(); vector("sdk_status_10",last(c));
         check(last(c).contains("\"sdk_status\":10"), "preserve SDK error status");
